@@ -5,7 +5,7 @@
 
 import simd
 
-/// The sampled flight path of a course, its rings and the landscape below it.
+/// The sampled flight path of a course, its rings, coins and the landscape below it.
 struct FlightCourseGeometry {
     struct Ring {
         let center: SIMD3<Float>
@@ -20,6 +20,10 @@ struct FlightCourseGeometry {
     let distances: [Float]
     let length: Float
     let rings: [Ring]
+    /// Positions of the coins to collect.
+    let coins: [SIMD3<Float>]
+    /// Obstacles sitting on the ideal line between the coin trails.
+    let obstacles: [(position: SIMD3<Float>, kind: FlightObstacleKind)]
     let center: SIMD2<Float>
     /// Largest horizontal distance of the path from `center`.
     let radius: Float
@@ -30,7 +34,7 @@ struct FlightCourseGeometry {
     private let hillNoise = ValueNoise(size: 64, seed: 2718)
     private let coarse: [SIMD3<Float>]
 
-    init(spec: FlightCourseSpec, samplesPerSegment: Int = 20, ringSpacing: Float = 75) {
+    init(spec: FlightCourseSpec, samplesPerSegment: Int = 20) {
         var control = spec.points
         // Extend both ends so the open spline passes through the first and last point.
         control.insert(2 * control[0] - control[1], at: 0)
@@ -68,29 +72,54 @@ struct FlightCourseGeometry {
         self.center = center
         self.radius = flat.map { distance($0, center) }.max() ?? 200
 
-        // Rings at regular spacing; the last ring is the finish.
-        var ringDistances: [Float] = []
-        var d: Float = 110
-        while d < total - 40 {
-            ringDistances.append(d)
-            d += ringSpacing
+        // A ring at every stunt spot, plus the finish ring at the end.
+        let stuntDistances = spec.stunts.map { (distance: $0.at * total, kind: $0.kind) }.sorted { $0.distance < $1.distance }
+        func sampleIndex(at distanceAlong: Float) -> Int {
+            distances.lastIndex(where: { $0 <= distanceAlong }) ?? 0
         }
-        ringDistances.append(total - 10)
-
-        var stuntForRing: [Int: StuntKind] = [:]
-        for stunt in spec.stunts {
-            let target = stunt.at * total
-            if let index = ringDistances.indices.dropLast().min(by: { abs(ringDistances[$0] - target) < abs(ringDistances[$1] - target) }) {
-                stuntForRing[index] = stunt.kind
-            }
+        var rings = stuntDistances.map { stunt in
+            let i = sampleIndex(at: stunt.distance)
+            return Ring(center: points[i], normal: tangents[i], stunt: stunt.kind)
         }
-
-        var rings: [Ring] = []
-        for (index, distanceAlong) in ringDistances.enumerated() {
-            let sample = distances.lastIndex(where: { $0 <= distanceAlong }) ?? 0
-            rings.append(Ring(center: points[sample], normal: tangents[sample], stunt: stuntForRing[index]))
-        }
+        let finish = sampleIndex(at: total - 10)
+        rings.append(Ring(center: points[finish], normal: tangents[finish], stunt: nil))
         self.rings = rings
+
+        // Coin trails between the stunt spots, gently snaking left/right and up/down.
+        var coins: [SIMD3<Float>] = []
+        var obstacles: [(position: SIMD3<Float>, kind: FlightObstacleKind)] = []
+        var trailStart: Float = 70
+        var trail = 0
+        while trailStart < total - 60 {
+            let nearStunt = stuntDistances.contains { trailStart > $0.distance - 45 && trailStart < $0.distance + 70 }
+            // Every second gap between two coin trails holds an obstacle (not right at the start).
+            let obstacleDistance = trailStart + 54
+            let obstacleNearStunt = stuntDistances.contains { obstacleDistance > $0.distance - 60 && obstacleDistance < $0.distance + 90 }
+            if trail % 2 == 1, !obstacleNearStunt, obstacleDistance < total - 80 {
+                let i = sampleIndex(at: obstacleDistance)
+                let kinds: [FlightObstacleKind] = switch spec.theme {
+                case .forest: [.balloon, .birds]
+                case .desert: [.balloon, .stormCloud, .birds]
+                case .snow: [.stormCloud, .balloon]
+                }
+                obstacles.append((points[i], kinds[obstacles.count % kinds.count]))
+            }
+            if !nearStunt {
+                let lateral: Float = [0, 4.5, -4.5, 2.5, -2.5][trail % 5]
+                let lift: Float = [0, 2, -2][trail % 3]
+                for k in 0..<5 {
+                    let d = trailStart + Float(k) * 7
+                    let i = sampleIndex(at: d)
+                    let side = normalize(cross(tangents[i], [0, 1, 0]))
+                    let wave = sin(Float(k) / 4 * .pi)
+                    coins.append(points[i] + side * lateral * wave + SIMD3<Float>(0, lift * wave, 0))
+                }
+                trail += 1
+            }
+            trailStart += 80
+        }
+        self.coins = coins
+        self.obstacles = obstacles
     }
 
     /// Index of the path sample closest to `p` and the distance along the path there.

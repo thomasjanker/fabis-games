@@ -35,14 +35,19 @@ final class FlightGame {
         let kind: Kind
     }
 
-    static let ringValue = 5
+    static let coinValue = 5
     static let stuntBonus = 25
+    /// Coins lost when flying into an obstacle.
+    static let obstaclePenalty = 50
+    /// How close the plane has to get to pick up a coin.
+    static let coinPickupRadius: Float = 3.3
 
     let plane: PlaneSpec
     let course: FlightCourseSpec
 
     private(set) var phase: Phase = .loading
-    private(set) var ringsPassed = 0
+    private(set) var coinsCollected = 0
+    private(set) var obstaclesHit = 0
     private(set) var stuntsDone = 0
     private(set) var coinsEarned = 0
     private(set) var displayTime: Double = 0
@@ -52,7 +57,7 @@ final class FlightGame {
     private(set) var banner: Banner?
     private(set) var isTooLow = false
 
-    var ringsTotal: Int { geometry.rings.count }
+    var coinsTotal: Int { geometry.coins.count }
     var stuntsTotal: Int { geometry.rings.filter { $0.stunt != nil }.count }
 
     /// Set by the joystick.
@@ -61,9 +66,14 @@ final class FlightGame {
     @ObservationIgnored var inputProvider: (() -> FlightInput?)?
     /// Called whenever coins are earned.
     @ObservationIgnored var onCoins: ((Int) -> Void)?
+    /// Called when coins are lost by hitting an obstacle.
+    @ObservationIgnored var onPenalty: ((Int) -> Void)?
 
     @ObservationIgnored private let geometry: FlightCourseGeometry
     @ObservationIgnored private var rings: [RingVisual] = []
+    @ObservationIgnored private var coins: [Entity] = []
+    @ObservationIgnored private var obstacles: [ObstacleVisual] = []
+    @ObservationIgnored private var shakeTime: Float = 0
     @ObservationIgnored private var rig: PlaneRig?
     @ObservationIgnored private let camera = Entity()
     @ObservationIgnored private let sun = DirectionalLight()
@@ -103,6 +113,8 @@ final class FlightGame {
         let scene = await FlightSceneFactory.build(spec: course, geometry: geometry)
         content.add(scene.root)
         rings = scene.rings
+        coins = scene.coins
+        obstacles = scene.obstacles
 
         let rig = PlaneFactory.build(plane, withSmoke: true)
         content.add(rig.root)
@@ -139,7 +151,9 @@ final class FlightGame {
         stuntPrompt = nil
         banner = nil
         isTooLow = false
-        ringsPassed = 0
+        coinsCollected = 0
+        obstaclesHit = 0
+        shakeTime = 0
         stuntsDone = 0
         coinsEarned = 0
         displayTime = 0
@@ -150,6 +164,12 @@ final class FlightGame {
         phase = .countdown(3)
         input = FlightInput()
         for ring in rings { ring.set(.waiting) }
+        for coin in coins { coin.isEnabled = true }
+        for obstacle in obstacles {
+            obstacle.isHit = false
+            obstacle.root.isEnabled = true
+            obstacle.root.scale = .one
+        }
         rings.first?.set(.next)
 
         let (forward, up) = axes()
@@ -174,7 +194,7 @@ final class FlightGame {
                 show("Super \(stunt.title)! +\(Self.stuntBonus)", .good)
                 self.stuntPrompt = nil
             } else {
-                show("Hier gehört ein\(stuntPrompt == .loop ? "" : "e") \(stuntPrompt.title) hin!", .bad)
+                show("Gesucht: \(stuntPrompt.title)!", .bad)
             }
         }
     }
@@ -194,14 +214,40 @@ final class FlightGame {
                 self.activeStunt = nil
             }
         case .roll:
-            let t = min(stuntTime / StuntKind.rollDuration, 1)
-            // Ease in and out so the roll looks smooth.
-            rollAngle = (t * t * (3 - 2 * t)) * 2 * .pi
-            if stuntTime >= StuntKind.rollDuration {
+            finishRoll(turns: 1, duration: StuntKind.rollDuration)
+        case .corkscrew:
+            finishRoll(turns: 2, duration: StuntKind.corkscrewDuration)
+        case .inverted:
+            // Turn over, stay upside down, turn back.
+            let flip = StuntKind.invertedFlip
+            let hold = StuntKind.invertedHold
+            if stuntTime < flip {
+                rollAngle = smooth(stuntTime / flip) * .pi
+            } else if stuntTime < flip + hold {
+                rollAngle = .pi
+            } else {
+                rollAngle = .pi + smooth(min((stuntTime - flip - hold) / flip, 1)) * .pi
+            }
+            if stuntTime >= flip * 2 + hold {
                 rollAngle = 0
                 self.activeStunt = nil
             }
         }
+    }
+
+    /// Rolls around the length axis; the course can still be followed meanwhile.
+    private func finishRoll(turns: Float, duration: Float) {
+        let t = min(stuntTime / duration, 1)
+        rollAngle = smooth(t) * turns * 2 * .pi
+        if stuntTime >= duration {
+            rollAngle = 0
+            activeStunt = nil
+        }
+    }
+
+    /// Ease in and out so rolls look smooth.
+    private func smooth(_ t: Float) -> Float {
+        t * t * (3 - 2 * t)
     }
 
     // MARK: - Frame update
@@ -235,11 +281,11 @@ final class FlightGame {
             input = provided
         }
 
-        if activeStunt != nil {
-            updateStunt(dt: dt)
-        } else {
+        // During a looping the plane follows the loop; rolls keep following the course.
+        if activeStunt != .loop {
             steer(dt: dt)
         }
+        updateStunt(dt: dt)
 
         let (forward, _) = axes()
         position += forward * plane.speed * dt
@@ -255,6 +301,8 @@ final class FlightGame {
         if position.y > 400 { pitch = min(pitch, 0) }
 
         if phase == .flying {
+            collectCoins()
+            checkObstacles()
             checkRings()
             if stuntPrompt != nil {
                 stuntWindow -= dt
@@ -322,16 +370,9 @@ final class FlightGame {
         defer { previousSide = side }
         guard previousSide < 0 && side >= 0 else { return }
 
-        // Crossed the ring's plane: inside the ring or next to it?
+        // Crossed the ring's plane: inside the ring or next to it? Either way the stunt is asked for.
         let radial = length(offset - ring.normal * side)
-        if radial < FlightCourseGeometry.ringRadius + 1.2 {
-            ringsPassed += 1
-            earn(Self.ringValue)
-            rings[currentRing].set(.passed)
-        } else {
-            rings[currentRing].set(.missed)
-            if ring.stunt == nil { show("Ring verpasst", .bad) }
-        }
+        rings[currentRing].set(radial < FlightCourseGeometry.ringRadius + 1.2 ? .passed : .missed)
 
         if let stunt = ring.stunt {
             stuntPrompt = stunt
@@ -346,6 +387,32 @@ final class FlightGame {
             stuntPrompt = nil
             displayTime = flightTime
             phase = .finished
+        }
+    }
+
+    private func checkObstacles() {
+        for obstacle in obstacles where !obstacle.isHit {
+            let reach = obstacle.kind.radius + 2
+            guard distance_squared(obstacle.center, position) < reach * reach else { continue }
+            obstacle.isHit = true
+            obstaclesHit += 1
+            coinsEarned = max(0, coinsEarned - Self.obstaclePenalty)
+            onPenalty?(Self.obstaclePenalty)
+            show("Autsch! −\(Self.obstaclePenalty)", .bad)
+            shakeTime = 0.6
+            // The balloon pops, the birds fly off, the cloud blows away.
+            obstacle.root.isEnabled = false
+        }
+    }
+
+    private func collectCoins() {
+        let radiusSquared = Self.coinPickupRadius * Self.coinPickupRadius
+        for (index, coin) in coins.enumerated() where coin.isEnabled {
+            if distance_squared(geometry.coins[index], position) < radiusSquared {
+                coin.isEnabled = false
+                coinsCollected += 1
+                earn(Self.coinValue)
+            }
         }
     }
 
@@ -386,6 +453,16 @@ final class FlightGame {
             }
         }
 
+        // Spinning coins.
+        let coinSpin = simd_quatf(angle: elapsed * 3, axis: [0, 1, 0])
+        for coin in coins where coin.isEnabled {
+            coin.orientation = coinSpin
+        }
+
+        for obstacle in obstacles {
+            obstacle.animate(time: elapsed)
+        }
+
         // Next ring gently pulses.
         for (index, ring) in rings.enumerated() {
             let pulse: Float = index == currentRing && phase == .flying ? 1 + sin(elapsed * 6) * 0.06 : 1
@@ -402,6 +479,13 @@ final class FlightGame {
         } else {
             cameraPosition = desired
         }
-        camera.look(at: position + forward * 12, from: cameraPosition, upVector: cameraUp, relativeTo: nil)
+        // Short shake after hitting an obstacle.
+        var shake = SIMD3<Float>.zero
+        if shakeTime > 0 {
+            shakeTime -= dt
+            let strength = max(shakeTime, 0) * 1.2
+            shake = SIMD3(sin(elapsed * 61), sin(elapsed * 47), sin(elapsed * 53)) * strength
+        }
+        camera.look(at: position + forward * 12, from: cameraPosition + shake, upVector: cameraUp, relativeTo: nil)
     }
 }

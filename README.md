@@ -53,18 +53,28 @@ Rechts unten sind **Gas** und **Bremse** (im Stand fährt das Auto rückwärts).
 
 ## ✈️ Stuntflug
 
-Fliege durch einen Parcours aus Ringen hoch über der Landschaft. An den lila und türkisen Ringen wartet eine Aufgabe: Direkt danach musst du einen **Looping** oder eine **Rolle** fliegen.
+Fliege einen Parcours hoch über der Landschaft, sammle Münzen, weiche Hindernissen aus und zeig an den farbigen Ringen deine Stunts.
 
-![Flug durch die Ringe im Waldtal](docs/images/flug-waldtal.jpg)
+![Flug im Waldtal mit Heißluftballon, Münzen und Stunt-Ring](docs/images/flug-waldtal.jpg)
 
 ### So geht's
 
-- **Ringe:** Der nächste Ring leuchtet gelb. Jeder Ring, durch den du fliegst, bringt **5 Münzen**.
-- **Stunts:** Nach einem Stunt-Ring erscheint „Jetzt LOOPING!“ oder „Jetzt ROLLE!“, und der passende Knopf leuchtet. Wer den richtigen Stunt rechtzeitig fliegt, bekommt **25 Münzen** extra.
-- **Flughilfe:** Ein Autopilot lenkt sanft mit und hält das Flugzeug auf Kurs. Eine Leuchtspur zeigt den Weg, und abstürzen kann man nicht – wird es zu tief, zieht das Flugzeug von selbst hoch.
-- **Ziel:** Am Ende zeigt der Ergebnis-Bildschirm Ringe, Stunts, Flugzeit und die gewonnenen Münzen.
+- **Münzen:** Große goldene Münzen schweben in Gruppen entlang der Strecke, mal links, mal rechts, mal höher oder tiefer. Jede Münze ist **5** wert.
+- **Stunts:** An den farbigen Ringen steht, welcher Stunt gefragt ist. Danach erscheint z. B. „Jetzt LOOPING!“, und der passende Knopf leuchtet. Wer den richtigen Stunt rechtzeitig fliegt, bekommt **25 Münzen** extra.
+- **Hindernisse:** Heißluftballons, Vogelschwärme und Gewitterwolken stehen mitten auf der Ideallinie – dort hat die Leuchtspur eine Lücke. Wer dagegen fliegt, wird durchgeschüttelt und **verliert 50 Münzen** (aber nie unter 0).
+- **Flughilfe:** Ein Autopilot lenkt sanft mit und hält das Flugzeug auf Kurs, eine Leuchtspur zeigt den Weg. Abstürzen kann man nicht – wird es zu tief, zieht das Flugzeug von selbst hoch. Nur ausweichen muss man selbst!
+- **Ziel:** Am Ende zeigt der Ergebnis-Bildschirm Münzen, Stunts, Zusammenstöße und die Flugzeit.
 
-![Looping über dem Stunt-Ring](docs/images/flug-looping.jpg)
+![Geschaffte Rolle](docs/images/flug-looping.jpg)
+
+### Stunts
+
+| Stunt | Was passiert |
+| --- | --- |
+| **Rolle** | Eine Drehung um die Längsachse |
+| **Looping** | Ein Überschlag nach oben |
+| **Schraube** | Zwei schnelle Rollen hintereinander |
+| **Rückenflug** | Umdrehen, ein Stück kopfüber fliegen, zurückdrehen |
 
 ### Steuerung
 
@@ -72,7 +82,7 @@ Fliege durch einen Parcours aus Ringen hoch über der Landschaft. An den lila un
 | --- | --- |
 | **Neigen** | Gerät nach links/rechts kippen = Kurve fliegen, oben zu dir kippen = steigen, von dir weg = sinken |
 | **Joystick** | Den Knopf links unten in die gewünschte Richtung ziehen (nach oben = steigen) |
-| **ROLLE** / **LOOPING** | Die Stunt-Knöpfe rechts unten |
+| **Stunt-Knöpfe** | Rolle, Looping, Schraube und Rückenflug rechts unten |
 
 ### Flugzeuge
 
@@ -88,7 +98,7 @@ Fliege durch einen Parcours aus Ringen hoch über der Landschaft. An den lila un
 | :---: | :---: | :---: |
 | ![Waldtal](docs/images/flug-waldtal.jpg) | ![Canyonflug](docs/images/flug-canyon.jpg) | ![Gipfelrunde](docs/images/flug-gipfel.jpg) |
 | Sanfte Kurven über dem Wald | Tief durch die rote Wüste | Hoch hinaus über die Berge |
-| 2 Stunts | 3 Stunts | 4 Stunts |
+| 5 Stunts · Ballons und Vögel | 6 Stunts · Ballons, Wolken und Vögel | 8 Stunts · Gewitterwolken und Ballons |
 | **kostenlos** | **250 Münzen** | **450 Münzen** |
 
 ---
@@ -101,7 +111,7 @@ Alle 3D-Modelle und Texturen werden beim Start per Code erzeugt – das Projekt 
 | --- | --- |
 | `Models/` | Autos (`CarSpec`), Strecken (`TrackSpec`) und der gemeinsame Spielstand mit Münzen (`PlayerProgress`) |
 | `Game/` | Rallye: Spiellogik (`RaceGame`), Fahrphysik, Streckenverlauf, Tiere, Lenkmodi und Neigungssensor (`Steering`) |
-| `Flight/` | Stuntflug: Flugzeuge und Parcours (`FlightSpecs`), Flugphysik mit Flughilfe (`FlightGame`), Ringe und Landschaft, Menü und Anzeigen |
+| `Flight/` | Stuntflug: Flugzeuge, Parcours und Stunts (`FlightSpecs`), Flugphysik mit Flughilfe (`FlightGame`), Münzen, Ringe, Hindernisse und Landschaft, Menü und Anzeigen |
 | `Rendering/` | Aufbau von Autos, Landschaft, Straße und Bäumen; prozedurale Texturen und Himmel |
 | `Views/` | Startbildschirm (`GameHubView`), Rallye-Menü und Rennansicht, gemeinsame Menü-Bausteine |
 

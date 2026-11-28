@@ -41,6 +41,7 @@ struct FlightView: View {
         self.onExit = onExit
         let game = FlightGame(plane: plane, course: course)
         game.onCoins = { progress.addCoins($0) }
+        game.onPenalty = { progress.removeCoins($0) }
         _game = State(initialValue: game)
     }
 
@@ -152,7 +153,6 @@ private struct FlightStatusPanel: View {
 
     var body: some View {
         HStack(spacing: 18) {
-            stat("RINGE", "\(game.ringsPassed)/\(game.ringsTotal)")
             stat("STUNTS", "\(game.stuntsDone)/\(game.stuntsTotal)")
             stat("ZEIT", RaceGame.format(game.displayTime))
             VStack(alignment: .leading, spacing: 0) {
@@ -285,8 +285,9 @@ private struct FlightResultView: View {
                 .font(.title.bold())
 
             VStack(spacing: 4) {
-                row("Ringe", "\(game.ringsPassed) von \(game.ringsTotal)")
+                row("Münzen", "\(game.coinsCollected) von \(game.coinsTotal)")
                 row("Stunts", "\(game.stuntsDone) von \(game.stuntsTotal)")
+                row("Zusammenstöße", "\(game.obstaclesHit)")
                 row("Flugzeit", RaceGame.format(game.displayTime))
             }
             .font(.title3)
@@ -331,9 +332,10 @@ private struct StuntButtons: View {
     var scale: CGFloat = 1
 
     var body: some View {
-        HStack(spacing: 14 * scale) {
-            button(.roll)
-            button(.loop)
+        HStack(spacing: 10 * scale) {
+            ForEach(StuntKind.allCases, id: \.self) { stunt in
+                button(stunt)
+            }
         }
     }
 
@@ -344,12 +346,15 @@ private struct StuntButtons: View {
         } label: {
             VStack(spacing: 6) {
                 Image(systemName: stunt.systemImage)
-                    .font(.system(size: 36 * scale, weight: .heavy))
+                    .font(.system(size: 32 * scale, weight: .heavy))
                 Text(stunt.title.uppercased())
-                    .font(.system(size: 15 * scale, weight: .black, design: .rounded))
+                    .font(.system(size: 13 * scale, weight: .black, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
             .foregroundStyle(.white)
-            .frame(width: 112 * scale, height: 112 * scale)
+            .padding(.horizontal, 4)
+            .frame(width: 100 * scale, height: 100 * scale)
             .background(Color(stunt.color).opacity(isRequested ? 0.95 : 0.5), in: .rect(cornerRadius: 24 * scale))
             .overlay(
                 RoundedRectangle(cornerRadius: 24 * scale)

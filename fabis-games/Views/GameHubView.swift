@@ -29,7 +29,7 @@ enum GameKind: String, CaseIterable, Identifiable {
     var description: String {
         switch self {
         case .rally: "Drifte über Schotter, Sand und Schnee"
-        case .flight: "Fliege durch Ringe und zeig deine Stunts"
+        case .flight: "Sammle Münzen und zeig deine Stunts"
         }
     }
 

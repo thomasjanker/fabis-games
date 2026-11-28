@@ -57,6 +57,9 @@ final class RingVisual {
 struct FlightScene {
     let root: Entity
     let rings: [RingVisual]
+    /// One entity per coin, in the same order as `FlightCourseGeometry.coins`.
+    let coins: [Entity]
+    let obstacles: [ObstacleVisual]
 }
 
 enum FlightSceneFactory {
@@ -79,7 +82,12 @@ enum FlightSceneFactory {
         var trail = MeshBuilder()
         var d: Float = 20
         while d < geometry.length {
-            trail.addBox(center: geometry.point(atDistance: d), size: [0.35, 0.35, 0.35], yaw: .pi / 4)
+            let point = geometry.point(atDistance: d)
+            // Leave a gap at every obstacle so it's clear the line can't be followed there.
+            let blocked = geometry.obstacles.contains { distance($0.position, point) < $0.kind.radius + 8 }
+            if !blocked {
+                trail.addBox(center: point, size: [0.35, 0.35, 0.35], yaw: .pi / 4)
+            }
             d += 7
         }
         if let trailEntity = trail.makeEntity(material: RingVisual.glowing(UIColor(red: 0.7, green: 0.9, blue: 1, alpha: 1), intensity: 1.2)) {
@@ -110,7 +118,38 @@ enum FlightSceneFactory {
             root.addChild(holder)
             rings.append(visual)
         }
-        return FlightScene(root: root, rings: rings)
+        // Big golden coins floating along the course.
+        var gold = PhysicallyBasedMaterial()
+        gold.baseColor = .init(tint: UIColor(red: 1.0, green: 0.78, blue: 0.18, alpha: 1))
+        gold.metallic = .init(floatLiteral: 1)
+        gold.roughness = .init(floatLiteral: 0.25)
+        gold.emissiveColor = .init(color: UIColor(red: 1.0, green: 0.7, blue: 0.1, alpha: 1))
+        gold.emissiveIntensity = 0.5
+        let coinModel = ModelEntity(mesh: .generateCylinder(height: 0.25, radius: 1.1), materials: [gold])
+        coinModel.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+        var coins: [Entity] = []
+        for position in geometry.coins {
+            let coin = Entity()
+            coin.position = position
+            coin.addChild(coinModel.clone(recursive: true))
+            root.addChild(coin)
+            coins.append(coin)
+        }
+
+        // Obstacles on the ideal line.
+        var obstacles: [ObstacleVisual] = []
+        for (index, obstacle) in geometry.obstacles.enumerated() {
+            let visual = ObstacleFactory.build(obstacle.kind, at: obstacle.position, index: index)
+            if obstacle.kind == .birds {
+                // The flock flies towards the plane.
+                let i = geometry.nearest(to: obstacle.position).index
+                visual.root.look(at: obstacle.position + geometry.tangents[i], from: obstacle.position, relativeTo: nil)
+            }
+            root.addChild(visual.root)
+            obstacles.append(visual)
+        }
+
+        return FlightScene(root: root, rings: rings, coins: coins, obstacles: obstacles)
     }
 
     private static func label(_ text: String, color: UIColor, height: Float) -> Entity {
