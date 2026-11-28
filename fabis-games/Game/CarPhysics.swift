@@ -93,13 +93,15 @@ struct CarPhysics {
 
         // Steering: the wheels turn smoothly, the car rotates depending on speed.
         let targetSteer = input.steering * 0.55
-        steerAngle += (targetSteer - steerAngle) * min(1, 10 * dt)
+        // Wheel and tilt are already smooth, so they can follow more directly than the buttons.
+        let isAnalog = input.analogSteering != nil
+        steerAngle += (targetSteer - steerAngle) * min(1, (isAnalog ? 22 : 10) * dt)
         let speedAbs = abs(vf)
         let lowSpeedFactor = min(speedAbs / 5, 1)
         let highSpeedFactor = 1 - 0.4 * min(speedAbs / spec.topSpeed, 1)
         let direction: Float = vf >= 0 ? 1 : -1
         let targetYawRate = -(steerAngle / 0.55) * spec.steering * lowSpeedFactor * highSpeedFactor * direction
-        yawRate += (targetYawRate - yawRate) * min(1, 6 * dt)
+        yawRate += (targetYawRate - yawRate) * min(1, (isAnalog ? 9 : 6) * dt)
 
         // Rotate the car. The velocity stays world-aligned, which creates slip...
         let worldVelocity = forward * vf + right * vl

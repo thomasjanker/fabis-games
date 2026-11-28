@@ -37,10 +37,10 @@ enum SteeringMode: String, CaseIterable, Identifiable {
 /// Turns tilting the device (like a steering wheel) into steering.
 final class TiltSteering {
     private let motion = CMMotionManager()
-    /// Tilt in radians that gives full steering lock (about 26°).
-    private let fullLock: Double = 0.45
+    /// Tilt in radians that gives full steering lock (about 15°).
+    private let fullLock: Double = 0.26
     /// Small tilts are ignored so the car drives straight when held roughly level.
-    private let deadZone: Double = 0.04
+    private let deadZone: Double = 0.03
 
     func start() {
         guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }

@@ -37,6 +37,7 @@ struct HoldButton<Content: View>: View {
 
 struct SteeringControls: View {
     let game: RaceGame
+    var scale: CGFloat = 1
 
     var body: some View {
         HStack(spacing: 18) {
@@ -48,9 +49,9 @@ struct SteeringControls: View {
     private func steeringButton(_ systemImage: String, label: String, onChange: @escaping (Bool) -> Void) -> some View {
         HoldButton(onChange: onChange) { pressed in
             Image(systemName: systemImage)
-                .font(.system(size: 44, weight: .heavy))
+                .font(.system(size: 44 * scale, weight: .heavy))
                 .foregroundStyle(.white)
-                .frame(width: 110, height: 110)
+                .frame(width: 110 * scale, height: 110 * scale)
                 .background(.black.opacity(pressed ? 0.6 : 0.35), in: .circle)
                 .overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 3))
         }
@@ -61,12 +62,12 @@ struct SteeringControls: View {
 /// A steering wheel on the touch screen: drag around it to steer, let go and it springs back.
 struct SteeringWheelControl: View {
     let game: RaceGame
+    var size: CGFloat = 190
 
     /// Wheel rotation in degrees; clockwise steers right.
     @State private var rotation: Double = 0
     @State private var lastAngle: Double?
     private let maxRotation: Double = 120
-    private let size: CGFloat = 190
 
     var body: some View {
         SteeringWheelGraphic()
@@ -165,18 +166,19 @@ struct TiltHint: View {
 
 struct PedalControls: View {
     let game: RaceGame
+    var scale: CGFloat = 1
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 14) {
             HoldButton(onChange: { game.input.brake = $0 }) { pressed in
                 pedal(title: "BREMSE", systemImage: "arrow.down", color: .red, pressed: pressed)
-                    .frame(width: 92, height: 110)
+                    .frame(width: 92 * scale, height: 110 * scale)
             }
             .accessibilityLabel("Bremse")
 
             HoldButton(onChange: { game.input.throttle = $0 }) { pressed in
                 pedal(title: "GAS", systemImage: "arrow.up", color: .green, pressed: pressed)
-                    .frame(width: 100, height: 160)
+                    .frame(width: 100 * scale, height: 160 * scale)
             }
             .accessibilityLabel("Gas")
         }

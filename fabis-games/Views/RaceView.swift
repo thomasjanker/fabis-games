@@ -17,7 +17,7 @@ struct RaceView: View {
         self.onExit = onExit
         let game = RaceGame(car: car, track: track)
         // Every coin goes straight into the wallet, so nothing is lost when leaving early.
-        game.onCoinCollected = { progress.addCoins(1) }
+        game.onCoinCollected = { progress.addCoins(RaceGame.coinValue) }
         game.onAnimalHit = { progress.removeCoins(RaceGame.animalPenalty) }
         _game = State(initialValue: game)
     }
@@ -77,6 +77,12 @@ private struct RaceHUD: View {
     let steeringMode: SteeringMode
     let onExit: () -> Void
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    /// On iPhones in landscape the controls shrink and the speedometer moves to the top,
+    /// so they don't cover the car.
+    private var isCompact: Bool { verticalSizeClass == .compact }
+
     var body: some View {
         ZStack {
             VStack {
@@ -94,33 +100,41 @@ private struct RaceHUD: View {
                     LapPanel(game: game)
                     Spacer()
                     OffRoadBadge(game: game)
+                    if isCompact {
+                        SpeedometerPanel(game: game, size: 110)
+                    }
                 }
                 Spacer()
                 HStack(alignment: .bottom, spacing: 16) {
                     switch steeringMode {
                     case .buttons:
-                        SteeringControls(game: game)
+                        SteeringControls(game: game, scale: controlScale)
                     case .wheel:
-                        SteeringWheelControl(game: game)
+                        SteeringWheelControl(game: game, size: 190 * controlScale)
                     case .tilt:
                         TiltHint()
                     }
                     Spacer()
-                    SpeedometerPanel(game: game)
-                    PedalControls(game: game)
+                    if !isCompact {
+                        SpeedometerPanel(game: game, size: 170)
+                    }
+                    PedalControls(game: game, scale: controlScale)
                 }
             }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 20)
+            .padding(.horizontal, isCompact ? 16 : 28)
+            .padding(.vertical, isCompact ? 10 : 20)
 
             CountdownOverlay(game: game)
             AnimalHitBanner(game: game)
 
             if game.phase == .finished {
                 FinishView(game: game, onExit: onExit)
+                    .scaleEffect(isCompact ? 0.8 : 1)
             }
         }
     }
+
+    private var controlScale: CGFloat { isCompact ? 0.78 : 1 }
 }
 
 // MARK: - Info panels
@@ -178,10 +192,11 @@ private struct OffRoadBadge: View {
 
 private struct SpeedometerPanel: View {
     let game: RaceGame
+    let size: CGFloat
 
     var body: some View {
         Speedometer(speed: game.speedKmh)
-            .frame(width: 170, height: 170)
+            .frame(width: size, height: size)
     }
 }
 
@@ -246,7 +261,7 @@ private struct FinishView: View {
                 .font(.system(size: 44))
             Text("Ziel!")
                 .font(.system(size: 44, weight: .black, design: .rounded))
-            CoinLabel(amount: game.coinsCollected, prefix: game.coinsCollected >= 0 ? "+" : "")
+            CoinLabel(amount: game.coinsCollected, prefix: "+")
                 .font(.title.bold())
 
             VStack(spacing: 4) {

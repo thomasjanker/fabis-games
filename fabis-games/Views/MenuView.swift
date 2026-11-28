@@ -13,6 +13,10 @@ struct MenuView: View {
     let onStart: () -> Void
 
     @AppStorage(SteeringMode.storageKey) private var steeringMode: SteeringMode = .buttons
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    /// iPhones in landscape have little height, so everything gets smaller there.
+    private var isCompact: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         ZStack {
@@ -22,21 +26,21 @@ struct MenuView: View {
             )
             .ignoresSafeArea()
 
-            HStack(spacing: 24) {
+            HStack(spacing: isCompact ? 14 : 24) {
                 carSelection
                 trackSelection
-                    .frame(width: 330)
+                    .frame(width: isCompact ? 290 : 330)
             }
-            .padding(24)
+            .padding(isCompact ? 12 : 24)
         }
     }
 
     // MARK: - Car
 
     private var carSelection: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: isCompact ? 6 : 12) {
             Text("FABIS RALLYE")
-                .font(.system(size: 34, weight: .black, design: .rounded))
+                .font(.system(size: isCompact ? 22 : 34, weight: .black, design: .rounded))
                 .italic()
                 .foregroundStyle(
                     LinearGradient(colors: [.yellow, .orange], startPoint: .leading, endPoint: .trailing)
@@ -48,8 +52,8 @@ struct MenuView: View {
                 if !progress.isUnlocked(selectedCar) {
                     VStack {
                         LockedBadge(price: selectedCar.price)
-                            .font(.title3.bold())
-                            .padding(.top, 16)
+                            .font(isCompact ? .headline : .title3.bold())
+                            .padding(.top, isCompact ? 8 : 16)
                         Spacer()
                     }
                 }
@@ -60,23 +64,23 @@ struct MenuView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.white.opacity(0.05), in: .rect(cornerRadius: 24))
+            .background(.white.opacity(0.05), in: .rect(cornerRadius: isCompact ? 16 : 24))
 
-            HStack(alignment: .center, spacing: 20) {
+            HStack(alignment: .center, spacing: isCompact ? 12 : 20) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(selectedCar.name)
-                        .font(.title.bold())
+                        .font(isCompact ? .headline : .title.bold())
                     Text(selectedCar.tagline)
-                        .font(.subheadline)
+                        .font(isCompact ? .caption : .subheadline)
                         .foregroundStyle(.secondary)
                 }
-                .frame(minWidth: 180, alignment: .leading)
+                .frame(minWidth: isCompact ? 120 : 180, alignment: .leading)
 
-                VStack(spacing: 6) {
-                    StatBar(title: "Tempo", value: selectedCar.speedRating)
-                    StatBar(title: "Beschleunigung", value: selectedCar.accelerationRating)
-                    StatBar(title: "Kurven", value: selectedCar.handlingRating)
-                    StatBar(title: "Gelände", value: selectedCar.offroadRating)
+                VStack(spacing: isCompact ? 3 : 6) {
+                    StatBar(title: "Tempo", value: selectedCar.speedRating, isCompact: isCompact)
+                    StatBar(title: "Beschleunigung", value: selectedCar.accelerationRating, isCompact: isCompact)
+                    StatBar(title: "Kurven", value: selectedCar.handlingRating, isCompact: isCompact)
+                    StatBar(title: "Gelände", value: selectedCar.offroadRating, isCompact: isCompact)
                 }
             }
             .foregroundStyle(.white)
@@ -86,13 +90,13 @@ struct MenuView: View {
     private func arrowButton(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.title.bold())
-                .frame(width: 56, height: 56)
+                .font(isCompact ? .title3.bold() : .title.bold())
+                .frame(width: isCompact ? 40 : 56, height: isCompact ? 40 : 56)
                 .background(.ultraThinMaterial, in: .circle)
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)
-        .padding(12)
+        .padding(isCompact ? 6 : 12)
         .accessibilityLabel(label)
     }
 
@@ -105,31 +109,38 @@ struct MenuView: View {
     // MARK: - Track
 
     private var trackSelection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: isCompact ? 8 : 12) {
             HStack {
                 Text("Strecke")
-                    .font(.title2.bold())
+                    .font(isCompact ? .headline : .title2.bold())
                 Spacer()
                 CoinLabel(amount: progress.coins)
-                    .font(.title3.bold())
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
+                    .font(isCompact ? .headline : .title3.bold())
+                    .padding(.horizontal, isCompact ? 10 : 14)
+                    .padding(.vertical, isCompact ? 4 : 6)
                     .background(.black.opacity(0.35), in: .capsule)
             }
             .foregroundStyle(.white)
 
-            ForEach(TrackSpec.all) { track in
-                Button {
-                    selectedTrack = track
-                } label: {
-                    TrackCard(track: track, isSelected: track == selectedTrack, isLocked: !progress.isUnlocked(track))
+            // Scrolls if the screen is too small; the start button below always stays visible.
+            ScrollView {
+                VStack(alignment: .leading, spacing: isCompact ? 8 : 12) {
+                    ForEach(TrackSpec.all) { track in
+                        Button {
+                            selectedTrack = track
+                        } label: {
+                            TrackCard(track: track, isSelected: track == selectedTrack,
+                                      isLocked: !progress.isUnlocked(track), isCompact: isCompact)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    steeringPicker
+                        .padding(.top, isCompact ? 0 : 8)
+                        .padding(.bottom, 2)
                 }
-                .buttonStyle(.plain)
             }
+            .scrollBounceBehavior(.basedOnSize)
 
-            Spacer(minLength: 0)
-
-            steeringPicker
             actionButton
         }
     }
@@ -138,7 +149,7 @@ struct MenuView: View {
     private var steeringPicker: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Lenkung")
-                .font(.headline)
+                .font(isCompact ? .subheadline.bold() : .headline)
                 .foregroundStyle(.white)
             HStack(spacing: 8) {
                 ForEach(SteeringMode.allCases) { mode in
@@ -148,12 +159,12 @@ struct MenuView: View {
                     } label: {
                         VStack(spacing: 4) {
                             Image(systemName: mode.systemImage)
-                                .font(.title3)
+                                .font(isCompact ? .body : .title3)
                             Text(mode.title)
                                 .font(.caption.bold())
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, isCompact ? 5 : 8)
                         .foregroundStyle(isSelected ? .black : .white)
                         .background(isSelected ? AnyShapeStyle(.yellow) : AnyShapeStyle(.white.opacity(0.12)), in: .rect(cornerRadius: 12))
                     }
@@ -178,9 +189,9 @@ struct MenuView: View {
         } else {
             Button(action: onStart) {
                 Label("Los geht's!", systemImage: "flag.checkered")
-                    .font(.title2.bold())
+                    .font(isCompact ? .title3.bold() : .title2.bold())
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
+                    .padding(.vertical, isCompact ? 10 : 16)
                     .background(
                         LinearGradient(colors: [.orange, .red], startPoint: .leading, endPoint: .trailing),
                         in: .rect(cornerRadius: 18)
@@ -199,7 +210,7 @@ struct MenuView: View {
                     Text(title)
                     CoinLabel(amount: price)
                 }
-                .font(.title2.bold())
+                .font(isCompact ? .title3.bold() : .title2.bold())
                 if !canAfford {
                     Text("Noch \(price - progress.coins) Münzen sammeln")
                         .font(.caption.bold())
@@ -207,7 +218,7 @@ struct MenuView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, canAfford ? 16 : 9)
+            .padding(.vertical, isCompact ? (canAfford ? 10 : 5) : (canAfford ? 16 : 9))
             .background(
                 canAfford
                     ? AnyShapeStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .leading, endPoint: .trailing))
@@ -241,12 +252,15 @@ private struct LockedBadge: View {
 private struct StatBar: View {
     let title: String
     let value: Double
+    var isCompact = false
 
     var body: some View {
         HStack {
             Text(title)
-                .font(.caption.bold())
-                .frame(width: 110, alignment: .leading)
+                .font(isCompact ? .caption2.bold() : .caption.bold())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: isCompact ? 85 : 110, alignment: .leading)
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.15))
@@ -255,7 +269,7 @@ private struct StatBar: View {
                         .frame(width: proxy.size.width * min(max(value, 0.05), 1))
                 }
             }
-            .frame(height: 8)
+            .frame(height: isCompact ? 6 : 8)
         }
         .animation(.spring(duration: 0.4), value: value)
     }
@@ -265,20 +279,23 @@ private struct TrackCard: View {
     let track: TrackSpec
     let isSelected: Bool
     let isLocked: Bool
+    var isCompact = false
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: isCompact ? 10 : 14) {
             TrackMapView(track: track)
-                .frame(width: 70, height: 70)
-                .padding(6)
-                .background(.black.opacity(0.25), in: .rect(cornerRadius: 12))
+                .frame(width: isCompact ? 38 : 70, height: isCompact ? 38 : 70)
+                .padding(isCompact ? 4 : 6)
+                .background(.black.opacity(0.25), in: .rect(cornerRadius: isCompact ? 8 : 12))
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: isCompact ? 1 : 3) {
                 Text(track.name)
-                    .font(.headline)
-                Text(track.tagline)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.8))
+                    .font(isCompact ? .subheadline.bold() : .headline)
+                if !isCompact {
+                    Text(track.tagline)
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.8))
+                }
                 if isLocked {
                     LockedBadge(price: track.price)
                         .font(.caption.bold())
@@ -291,7 +308,7 @@ private struct TrackCard: View {
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
-        .padding(10)
+        .padding(isCompact ? 6 : 10)
         .background(themeColor.opacity(isSelected ? 0.9 : 0.35), in: .rect(cornerRadius: 16))
         .overlay {
             RoundedRectangle(cornerRadius: 16)

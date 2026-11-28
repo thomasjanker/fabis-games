@@ -30,13 +30,15 @@ final class RaceGame {
     private(set) var displayTime: Double = 0
     private(set) var lapTimes: [Double] = []
     private(set) var isOffRoad = false
-    /// Coins won in the current race (collected minus penalties for hitting animals).
+    /// Coins won in the current race (collected minus penalties for hitting animals, never below zero).
     private(set) var coinsCollected = 0
     /// True for a moment after hitting an animal.
     private(set) var showsAnimalHit = false
 
     /// Coins lost when driving into an animal.
     static let animalPenalty = 50
+    /// Value of a single coin on the track.
+    static let coinValue = 5
 
     /// Set by the on-screen controls.
     @ObservationIgnored var input = DriverInput()
@@ -307,7 +309,7 @@ final class RaceGame {
         for coin in coins where coin.entity.isEnabled {
             if distance_squared(coin.position, physics.position) < 1.9 * 1.9 {
                 coin.entity.isEnabled = false
-                coinsCollected += 1
+                coinsCollected += Self.coinValue
                 onCoinCollected?()
             }
         }
@@ -393,7 +395,7 @@ final class RaceGame {
             guard physics.collide(with: Obstacle(position: position, radius: animal.kind.radius)) else { continue }
 
             physics.velocity *= 0.5
-            coinsCollected -= Self.animalPenalty
+            coinsCollected = max(0, coinsCollected - Self.animalPenalty)
             onAnimalHit?()
             showsAnimalHit = true
             hitWarningRemaining = 1.8
