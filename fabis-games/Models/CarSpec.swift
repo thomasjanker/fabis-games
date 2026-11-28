@@ -1,0 +1,88 @@
+//
+//  CarSpec.swift
+//  fabis-games
+//
+
+import UIKit
+
+/// The basic body shape the car factory builds.
+enum CarBodyStyle: Hashable {
+    case hatchback
+    case suv
+    case coupe
+}
+
+/// Describes a selectable rally car: its look and its driving characteristics.
+struct CarSpec: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let tagline: String
+    let bodyStyle: CarBodyStyle
+    let paint: UIColor
+    let stripe: UIColor
+    let number: Int
+
+    /// Top speed on the road in km/h.
+    let topSpeedKmh: Float
+    /// Engine acceleration in m/s².
+    let acceleration: Float
+    /// How strongly the tyres resist sliding sideways (higher = less drift).
+    let grip: Float
+    /// Maximum yaw rate in rad/s.
+    let steering: Float
+    /// How well the car copes with driving next to the track (0…1).
+    let offroad: Float
+
+    var topSpeed: Float { topSpeedKmh / 3.6 }
+
+    // Normalized values (0…1) for the stat bars in the menu.
+    var speedRating: Double { Double((topSpeedKmh - 120) / 80) }
+    var accelerationRating: Double { Double((acceleration - 5) / 6) }
+    var handlingRating: Double { Double((grip - 2.5) / 4) }
+    var offroadRating: Double { Double(offroad) }
+
+    static let all: [CarSpec] = [
+        CarSpec(
+            id: "blitz",
+            name: "Blitz R5",
+            tagline: "Wendiger Rallye-Klassiker",
+            bodyStyle: .hatchback,
+            paint: UIColor(red: 0.78, green: 0.06, blue: 0.08, alpha: 1),
+            stripe: UIColor(white: 0.97, alpha: 1),
+            number: 7,
+            topSpeedKmh: 165,
+            acceleration: 9.5,
+            grip: 5.0,
+            steering: 1.9,
+            offroad: 0.6
+        ),
+        CarSpec(
+            id: "sandsturm",
+            name: "Sandsturm 4x4",
+            tagline: "Robuster Geländewagen",
+            bodyStyle: .suv,
+            paint: UIColor(red: 0.93, green: 0.55, blue: 0.10, alpha: 1),
+            stripe: UIColor(white: 0.12, alpha: 1),
+            number: 23,
+            topSpeedKmh: 145,
+            acceleration: 8.0,
+            grip: 6.0,
+            steering: 1.6,
+            offroad: 0.95
+        ),
+        CarSpec(
+            id: "polar",
+            name: "Polar GT",
+            tagline: "Schneller Sportwagen",
+            bodyStyle: .coupe,
+            paint: UIColor(red: 0.05, green: 0.28, blue: 0.72, alpha: 1),
+            stripe: UIColor(red: 1.0, green: 0.82, blue: 0.05, alpha: 1),
+            number: 1,
+            topSpeedKmh: 195,
+            acceleration: 10.5,
+            grip: 4.0,
+            steering: 1.8,
+            offroad: 0.3
+        ),
+    ]
+}
