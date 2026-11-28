@@ -52,6 +52,34 @@ final class TiltSteering {
         motion.stopDeviceMotionUpdates()
     }
 
+    /// Forward/backward tilt that counts as "level", taken from how the device is held at the start.
+    private var neutralPitch: Double?
+    /// Tilt forward/back in radians for full pitch input (about 20°).
+    private let fullPitch: Double = 0.35
+
+    /// Makes the current way of holding the device the neutral position for `pitch`.
+    func calibrate() {
+        neutralPitch = currentPitchAngle
+    }
+
+    /// Nose up (positive) or down (negative) from tilting the top edge towards or away from the player,
+    /// -1 … 1, or `nil` without motion data.
+    var pitch: Float? {
+        guard let angle = currentPitchAngle else { return nil }
+        if neutralPitch == nil { neutralPitch = angle }
+        let delta = angle - (neutralPitch ?? angle)
+        guard abs(delta) > deadZone else { return 0 }
+        let adjusted = delta - deadZone * (delta > 0 ? 1 : -1)
+        // Tilting the top away (device flatter) pushes the nose down, like a joystick.
+        return Float(min(max(-adjusted / (fullPitch - deadZone), -1), 1))
+    }
+
+    /// 0 when held upright, π/2 when lying flat on its back.
+    private var currentPitchAngle: Double? {
+        guard let gravity = motion.deviceMotion?.gravity else { return nil }
+        return atan2(-gravity.z, abs(gravity.x))
+    }
+
     /// Current steering from -1 (left) to 1 (right), or `nil` without motion data.
     var steering: Float? {
         guard let gravity = motion.deviceMotion?.gravity else { return nil }

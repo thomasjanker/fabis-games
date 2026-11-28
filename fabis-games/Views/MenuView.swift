@@ -11,6 +11,7 @@ struct MenuView: View {
     @Binding var selectedCar: CarSpec
     @Binding var selectedTrack: TrackSpec
     let onStart: () -> Void
+    let onBack: () -> Void
 
     @AppStorage(SteeringMode.storageKey) private var steeringMode: SteeringMode = .buttons
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -39,13 +40,16 @@ struct MenuView: View {
 
     private var carSelection: some View {
         VStack(spacing: isCompact ? 6 : 12) {
-            Text("FABIS RALLYE")
-                .font(.system(size: isCompact ? 22 : 34, weight: .black, design: .rounded))
-                .italic()
-                .foregroundStyle(
-                    LinearGradient(colors: [.yellow, .orange], startPoint: .leading, endPoint: .trailing)
-                )
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 12) {
+                BackToHubButton(isCompact: isCompact, action: onBack)
+                Text("FABIS RALLYE")
+                    .font(.system(size: isCompact ? 22 : 34, weight: .black, design: .rounded))
+                    .italic()
+                    .foregroundStyle(
+                        LinearGradient(colors: [.yellow, .orange], startPoint: .leading, endPoint: .trailing)
+                    )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             ZStack {
                 CarPreviewView(car: selectedCar)
@@ -114,11 +118,7 @@ struct MenuView: View {
                 Text("Strecke")
                     .font(isCompact ? .headline : .title2.bold())
                 Spacer()
-                CoinLabel(amount: progress.coins)
-                    .font(isCompact ? .headline : .title3.bold())
-                    .padding(.horizontal, isCompact ? 10 : 14)
-                    .padding(.vertical, isCompact ? 4 : 6)
-                    .background(.black.opacity(0.35), in: .capsule)
+                WalletBadge(coins: progress.coins, isCompact: isCompact)
             }
             .foregroundStyle(.white)
 
@@ -147,31 +147,8 @@ struct MenuView: View {
 
     /// Lets the player choose between arrows, steering wheel and tilting.
     private var steeringPicker: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Lenkung")
-                .font(isCompact ? .subheadline.bold() : .headline)
-                .foregroundStyle(.white)
-            HStack(spacing: 8) {
-                ForEach(SteeringMode.allCases) { mode in
-                    let isSelected = mode == steeringMode
-                    Button {
-                        steeringMode = mode
-                    } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: mode.systemImage)
-                                .font(isCompact ? .body : .title3)
-                            Text(mode.title)
-                                .font(.caption.bold())
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, isCompact ? 5 : 8)
-                        .foregroundStyle(isSelected ? .black : .white)
-                        .background(isSelected ? AnyShapeStyle(.yellow) : AnyShapeStyle(.white.opacity(0.12)), in: .rect(cornerRadius: 12))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
+        OptionPicker(title: "Lenkung", options: SteeringMode.allCases, selection: $steeringMode, isCompact: isCompact) {
+            ($0.title, $0.systemImage)
         }
     }
 
@@ -179,99 +156,16 @@ struct MenuView: View {
     @ViewBuilder
     private var actionButton: some View {
         if !progress.isUnlocked(selectedCar) {
-            purchaseButton(title: "Auto kaufen", price: selectedCar.price) {
+            PurchaseButton(title: "Auto kaufen", price: selectedCar.price, coins: progress.coins, isCompact: isCompact) {
                 progress.buy(selectedCar)
             }
         } else if !progress.isUnlocked(selectedTrack) {
-            purchaseButton(title: "Strecke kaufen", price: selectedTrack.price) {
+            PurchaseButton(title: "Strecke kaufen", price: selectedTrack.price, coins: progress.coins, isCompact: isCompact) {
                 progress.buy(selectedTrack)
             }
         } else {
-            Button(action: onStart) {
-                Label("Los geht's!", systemImage: "flag.checkered")
-                    .font(isCompact ? .title3.bold() : .title2.bold())
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, isCompact ? 10 : 16)
-                    .background(
-                        LinearGradient(colors: [.orange, .red], startPoint: .leading, endPoint: .trailing),
-                        in: .rect(cornerRadius: 18)
-                    )
-                    .foregroundStyle(.white)
-            }
-            .buttonStyle(.plain)
+            StartButton(isCompact: isCompact, action: onStart)
         }
-    }
-
-    private func purchaseButton(title: String, price: Int, buy: @escaping () -> Void) -> some View {
-        let canAfford = progress.coins >= price
-        return Button(action: buy) {
-            VStack(spacing: 2) {
-                HStack(spacing: 10) {
-                    Text(title)
-                    CoinLabel(amount: price)
-                }
-                .font(isCompact ? .title3.bold() : .title2.bold())
-                if !canAfford {
-                    Text("Noch \(price - progress.coins) Münzen sammeln")
-                        .font(.caption.bold())
-                        .foregroundStyle(.white.opacity(0.8))
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, isCompact ? (canAfford ? 10 : 5) : (canAfford ? 16 : 9))
-            .background(
-                canAfford
-                    ? AnyShapeStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .leading, endPoint: .trailing))
-                    : AnyShapeStyle(.white.opacity(0.15)),
-                in: .rect(cornerRadius: 18)
-            )
-            .foregroundStyle(.white)
-        }
-        .buttonStyle(.plain)
-        .disabled(!canAfford)
-    }
-}
-
-/// Lock symbol with the price of something that still has to be bought.
-private struct LockedBadge: View {
-    let price: Int
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "lock.fill")
-            CoinLabel(amount: price)
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .background(.black.opacity(0.55), in: .capsule)
-    }
-}
-
-/// A labelled horizontal bar showing a car property from 0 to 1.
-private struct StatBar: View {
-    let title: String
-    let value: Double
-    var isCompact = false
-
-    var body: some View {
-        HStack {
-            Text(title)
-                .font(isCompact ? .caption2.bold() : .caption.bold())
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(width: isCompact ? 85 : 110, alignment: .leading)
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.15))
-                    Capsule()
-                        .fill(LinearGradient(colors: [.yellow, .orange], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: proxy.size.width * min(max(value, 0.05), 1))
-                }
-            }
-            .frame(height: isCompact ? 6 : 8)
-        }
-        .animation(.spring(duration: 0.4), value: value)
     }
 }
 
@@ -327,5 +221,5 @@ private struct TrackCard: View {
 }
 
 #Preview(traits: .landscapeLeft) {
-    MenuView(progress: PlayerProgress(), selectedCar: .constant(CarSpec.all[0]), selectedTrack: .constant(TrackSpec.all[0])) {}
+    MenuView(progress: PlayerProgress(), selectedCar: .constant(CarSpec.all[0]), selectedTrack: .constant(TrackSpec.all[0]), onStart: {}, onBack: {})
 }

@@ -14,11 +14,25 @@ struct RaceSetup: Identifiable {
     let track: TrackSpec
 }
 
+/// The plane and course picked for one flight.
+struct FlightSetup: Identifiable {
+    let id = UUID()
+    let plane: PlaneSpec
+    let course: FlightCourseSpec
+}
+
+/// Navigates between the game collection, the game menus and the running games.
 struct ContentView: View {
+    @State private var progress = PlayerProgress()
+    @State private var game: GameKind?
+
     @State private var selectedCar = CarSpec.all[0]
     @State private var selectedTrack = TrackSpec.all[0]
     @State private var race: RaceSetup?
-    @State private var progress = PlayerProgress()
+
+    @State private var selectedPlane = PlaneSpec.all[0]
+    @State private var selectedCourse = FlightCourseSpec.all[0]
+    @State private var flight: FlightSetup?
 
     var body: some View {
         Group {
@@ -27,9 +41,27 @@ struct ContentView: View {
                     self.race = nil
                 }
                 .id(race.id)
+            } else if let flight {
+                FlightView(plane: flight.plane, course: flight.course, progress: progress) {
+                    self.flight = nil
+                }
+                .id(flight.id)
             } else {
-                MenuView(progress: progress, selectedCar: $selectedCar, selectedTrack: $selectedTrack) {
-                    race = RaceSetup(car: selectedCar, track: selectedTrack)
+                switch game {
+                case .rally:
+                    MenuView(progress: progress, selectedCar: $selectedCar, selectedTrack: $selectedTrack) {
+                        race = RaceSetup(car: selectedCar, track: selectedTrack)
+                    } onBack: {
+                        game = nil
+                    }
+                case .flight:
+                    FlightMenuView(progress: progress, selectedPlane: $selectedPlane, selectedCourse: $selectedCourse) {
+                        flight = FlightSetup(plane: selectedPlane, course: selectedCourse)
+                    } onBack: {
+                        game = nil
+                    }
+                case nil:
+                    GameHubView(progress: progress) { game = $0 }
                 }
             }
         }

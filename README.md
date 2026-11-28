@@ -1,26 +1,31 @@
 <img src="docs/images/icon.png" width="128" align="right" alt="App-Icon">
 
-# Fabis Rallye 🏁
+# Fabis Spiele 🏁✈️
 
-Ein 3D-Rallye-Rennspiel für iPhone und iPad, gebaut mit **SwiftUI** und **RealityKit**.
+Eine Spielesammlung für iPhone und iPad, gebaut mit **SwiftUI** und **RealityKit**.
+Auf dem Startbildschirm wählst du das Spiel – **Rallye** oder **Stuntflug**.
+Die Münzen aus allen Spielen landen in einer gemeinsamen Spardose. Damit kaufst du neue Autos, Strecken, Flugzeuge und Parcours.
+
+![Startbildschirm mit Spieleauswahl](docs/images/hub.jpg)
+
+---
+
+## 🏁 Rallye
+
 Wähle dein Auto, such dir eine Strecke aus und fahr drei Runden gegen die Uhr – über Schotter, durch heißen Sand oder auf rutschigem Schnee.
-Unterwegs sammelst du Münzen, mit denen du neue Autos und Strecken kaufst. Aber Vorsicht vor den Tieren auf der Straße!
+Unterwegs sammelst du Münzen, aber Vorsicht vor den Tieren auf der Straße!
 
 ![Rennen auf der Waldpiste mit Reh und Lenkrad](docs/images/wald.jpg)
 
-## Autos
-
-Im Menü dreht sich das ausgewählte Auto auf einer Plattform. Mit den Pfeilen wechselst du zwischen den Autos, die Balken zeigen ihre Stärken.
-Noch nicht gekaufte Autos und Strecken zeigen ein Schloss mit ihrem Preis.
+### Autos
 
 | Blitz R5 | Sandsturm 4x4 | Polar GT |
 | :---: | :---: | :---: |
 | ![Blitz R5](docs/images/menu-blitz.jpg) | ![Sandsturm 4x4](docs/images/menu-sandsturm.jpg) | ![Polar GT](docs/images/menu-polar.jpg) |
 | Wendiger Rallye-Klassiker | Robuster Geländewagen | Schneller Sportwagen |
-| Gute Allround-Werte | Stark neben der Strecke | Höchstes Tempo, wenig Grip |
 | **kostenlos** | **250 Münzen** | **500 Münzen** |
 
-## Strecken
+### Strecken
 
 | Waldpiste | Wüstenrallye | Schneepass |
 | :---: | :---: | :---: |
@@ -29,39 +34,64 @@ Noch nicht gekaufte Autos und Strecken zeigen ein Schloss mit ihrem Preis.
 | Rehe und Wildschweine | Kamele | Elche |
 | **kostenlos** | **200 Münzen** | **400 Münzen** |
 
-## Münzen und Tiere
+### Münzen und Tiere
 
-- **Münzen** schweben in kleinen Gruppen über der Straße – mal links, mal rechts, mal in der Mitte. Einfach drüberfahren! Jede Runde sind alle Münzen wieder da.
-- Der Kontostand steht oben rechts im Menü und bleibt gespeichert, auch wenn die App beendet wird.
-- **Tiere** laufen quer über die Straße. Wer eins anfährt, wird ausgebremst und **verliert 50 Münzen**. Das erschrockene Tier rennt weg und kommt erst in der nächsten Runde zurück.
+- **Münzen** schweben in kleinen Gruppen über der Straße. Jede Münze ist **5** wert, und jede Runde sind alle Münzen wieder da.
+- **Tiere** laufen quer über die Straße. Wer eins anfährt, wird ausgebremst und **verliert 50 Münzen** (aber nie unter 0).
 
-## Steuerung
-
-Unter **Lenkung** im Menü wählst du, wie du lenken möchtest:
+### Lenkung
 
 | Lenkung | So geht's |
 | --- | --- |
 | **Pfeile** | Mit ◀ ▶ links unten lenken |
-| **Lenkrad** | Das Lenkrad auf dem Display mit dem Finger drehen – beim Loslassen springt es zurück in die Mitte |
+| **Lenkrad** | Das Lenkrad auf dem Display mit dem Finger drehen – beim Loslassen springt es zurück |
 | **Neigen** | Das iPhone/iPad wie ein Lenkrad nach links oder rechts kippen |
 
-Außerdem:
+Rechts unten sind **Gas** und **Bremse** (im Stand fährt das Auto rückwärts).
 
-| Element | Funktion |
+---
+
+## ✈️ Stuntflug
+
+Fliege durch einen Parcours aus Ringen hoch über der Landschaft. An den lila und türkisen Ringen wartet eine Aufgabe: Direkt danach musst du einen **Looping** oder eine **Rolle** fliegen.
+
+![Flug durch die Ringe im Waldtal](docs/images/flug-waldtal.jpg)
+
+### So geht's
+
+- **Ringe:** Der nächste Ring leuchtet gelb. Jeder Ring, durch den du fliegst, bringt **5 Münzen**.
+- **Stunts:** Nach einem Stunt-Ring erscheint „Jetzt LOOPING!“ oder „Jetzt ROLLE!“, und der passende Knopf leuchtet. Wer den richtigen Stunt rechtzeitig fliegt, bekommt **25 Münzen** extra.
+- **Flughilfe:** Ein Autopilot lenkt sanft mit und hält das Flugzeug auf Kurs. Eine Leuchtspur zeigt den Weg, und abstürzen kann man nicht – wird es zu tief, zieht das Flugzeug von selbst hoch.
+- **Ziel:** Am Ende zeigt der Ergebnis-Bildschirm Ringe, Stunts, Flugzeit und die gewonnenen Münzen.
+
+![Looping über dem Stunt-Ring](docs/images/flug-looping.jpg)
+
+### Steuerung
+
+| Steuerung | So geht's |
 | --- | --- |
-| **GAS** (rechts unten) | Beschleunigen |
-| **BREMSE** | Bremsen – im Stand fährt das Auto rückwärts |
-| Tacho | Zeigt die Geschwindigkeit in km/h |
-| ✕ (links oben) | Zurück zum Menü |
+| **Neigen** | Gerät nach links/rechts kippen = Kurve fliegen, oben zu dir kippen = steigen, von dir weg = sinken |
+| **Joystick** | Den Knopf links unten in die gewünschte Richtung ziehen (nach oben = steigen) |
+| **ROLLE** / **LOOPING** | Die Stunt-Knöpfe rechts unten |
 
-Gas, Bremse und Lenken lassen sich gleichzeitig benutzen.
+### Flugzeuge
 
-## So fährt es sich
+| Rote Libelle | Gelber Blitz | Blauer Pfeil |
+| :---: | :---: | :---: |
+| ![Rote Libelle](docs/images/flug-menu.jpg) | ![Gelber Blitz](docs/images/flug-canyon.jpg) | ![Blauer Pfeil](docs/images/flug-menu-jet.jpg) |
+| Gemütlicher Doppeldecker | Wendiger Kunstflieger | Superschneller Düsenjet |
+| **kostenlos** | **300 Münzen** | **600 Münzen** |
 
-- **Driften:** Auf Schotter rutscht das Auto durch die Kurven, auf Schnee noch mehr.
-- **Neben der Strecke** wird es langsamer – der Geländewagen kommt dort am besten zurecht.
-- **Bäume und Felsen** sind Hindernisse: Wer dagegen fährt, verliert Tempo.
-- **Rennablauf:** Countdown 3-2-1-LOS!, drei Runden, danach zeigt der Zielbildschirm alle Rundenzeiten und die gewonnenen Münzen.
+### Parcours
+
+| Waldtal | Canyonflug | Gipfelrunde |
+| :---: | :---: | :---: |
+| ![Waldtal](docs/images/flug-waldtal.jpg) | ![Canyonflug](docs/images/flug-canyon.jpg) | ![Gipfelrunde](docs/images/flug-gipfel.jpg) |
+| Sanfte Kurven über dem Wald | Tief durch die rote Wüste | Hoch hinaus über die Berge |
+| 2 Stunts | 3 Stunts | 4 Stunts |
+| **kostenlos** | **250 Münzen** | **450 Münzen** |
+
+---
 
 ## Technik
 
@@ -69,16 +99,17 @@ Alle 3D-Modelle und Texturen werden beim Start per Code erzeugt – das Projekt 
 
 | Ordner | Inhalt |
 | --- | --- |
-| `Models/` | Autos (`CarSpec`), Strecken (`TrackSpec`) und Spielstand mit Münzen (`PlayerProgress`) |
-| `Game/` | Spiellogik (`RaceGame`), Fahrphysik (`CarPhysics`), Streckenverlauf (`TrackGeometry`), Tiere (`Animals`), Lenkmodi und Neigungssensor (`Steering`) |
+| `Models/` | Autos (`CarSpec`), Strecken (`TrackSpec`) und der gemeinsame Spielstand mit Münzen (`PlayerProgress`) |
+| `Game/` | Rallye: Spiellogik (`RaceGame`), Fahrphysik, Streckenverlauf, Tiere, Lenkmodi und Neigungssensor (`Steering`) |
+| `Flight/` | Stuntflug: Flugzeuge und Parcours (`FlightSpecs`), Flugphysik mit Flughilfe (`FlightGame`), Ringe und Landschaft, Menü und Anzeigen |
 | `Rendering/` | Aufbau von Autos, Landschaft, Straße und Bäumen; prozedurale Texturen und Himmel |
-| `Views/` | SwiftUI-Oberfläche: Menü, Rennansicht, Lenkrad, Pedale, Tacho |
+| `Views/` | Startbildschirm (`GameHubView`), Rallye-Menü und Rennansicht, gemeinsame Menü-Bausteine |
 
 ## Voraussetzungen
 
 - Xcode 27 oder neuer
 - iPhone oder iPad mit iOS 26.4 oder neuer (Querformat)
-- Für die Neigungs-Lenkung ein echtes Gerät (der Simulator hat keinen Bewegungssensor)
+- Für die Neigungssteuerung ein echtes Gerät (der Simulator hat keinen Bewegungssensor)
 
 ## Starten
 

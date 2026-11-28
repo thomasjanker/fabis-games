@@ -6,13 +6,15 @@
 import Foundation
 import Observation
 
-/// The player's coins and the cars and tracks they have bought.
+/// The player's coins and everything they have bought, shared by all games.
 /// Saved on the device so progress survives restarting the app.
 @Observable
 final class PlayerProgress {
     private(set) var coins: Int
     private(set) var unlockedCars: Set<String>
     private(set) var unlockedTracks: Set<String>
+    /// Purchases from the other games, e.g. "plane.jet" or "course.canyon".
+    private(set) var unlockedItems: Set<String>
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -20,6 +22,7 @@ final class PlayerProgress {
         static let coins = "progress.coins"
         static let cars = "progress.unlockedCars"
         static let tracks = "progress.unlockedTracks"
+        static let items = "progress.unlockedItems"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -27,6 +30,7 @@ final class PlayerProgress {
         coins = defaults.integer(forKey: Key.coins)
         unlockedCars = Set(defaults.stringArray(forKey: Key.cars) ?? [])
         unlockedTracks = Set(defaults.stringArray(forKey: Key.tracks) ?? [])
+        unlockedItems = Set(defaults.stringArray(forKey: Key.items) ?? [])
     }
 
     func isUnlocked(_ car: CarSpec) -> Bool {
@@ -35,6 +39,20 @@ final class PlayerProgress {
 
     func isUnlocked(_ track: TrackSpec) -> Bool {
         track.price == 0 || unlockedTracks.contains(track.id)
+    }
+
+    func isUnlocked(item id: String, price: Int) -> Bool {
+        price == 0 || unlockedItems.contains(id)
+    }
+
+    /// Buys any item of the other games if there are enough coins. Returns `true` on success.
+    @discardableResult
+    func buy(item id: String, price: Int) -> Bool {
+        guard !isUnlocked(item: id, price: price), coins >= price else { return false }
+        coins -= price
+        unlockedItems.insert(id)
+        save()
+        return true
     }
 
     func addCoins(_ amount: Int) {
@@ -72,5 +90,6 @@ final class PlayerProgress {
         defaults.set(coins, forKey: Key.coins)
         defaults.set(unlockedCars.sorted(), forKey: Key.cars)
         defaults.set(unlockedTracks.sorted(), forKey: Key.tracks)
+        defaults.set(unlockedItems.sorted(), forKey: Key.items)
     }
 }

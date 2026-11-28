@@ -151,6 +151,30 @@ struct MeshBuilder {
         }
     }
 
+    /// Adds a ring lying in the XY plane around `center` (facing ±Z).
+    mutating func addTorus(center: SIMD3<Float>, radius: Float, tube: Float, segments: Int = 40, sides: Int = 10) {
+        var grid: [[UInt32]] = []
+        for i in 0...segments {
+            let a = Float(i) / Float(segments) * 2 * .pi
+            let ringCenter = SIMD3<Float>(cos(a), sin(a), 0) * radius
+            var row: [UInt32] = []
+            for j in 0...sides {
+                let b = Float(j) / Float(sides) * 2 * .pi
+                let normal = SIMD3<Float>(cos(a) * cos(b), sin(a) * cos(b), sin(b))
+                row.append(addVertex(center + ringCenter + normal * tube, normal: normal))
+            }
+            grid.append(row)
+        }
+        for i in 0..<segments {
+            for j in 0..<sides {
+                let a = grid[i][j], b = grid[i + 1][j], c = grid[i + 1][j + 1], d = grid[i][j + 1]
+                let facing = normals[Int(a)] + normals[Int(c)]
+                addTriangle(a, b, c, facing: facing)
+                addTriangle(a, c, d, facing: facing)
+            }
+        }
+    }
+
     func makeMesh(name: String = "mesh") throws -> MeshResource {
         var descriptor = MeshDescriptor(name: name)
         descriptor.positions = MeshBuffers.Positions(positions)
