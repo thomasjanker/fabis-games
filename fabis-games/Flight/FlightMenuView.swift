@@ -14,6 +14,7 @@ struct FlightMenuView: View {
     let onBack: () -> Void
 
     @AppStorage(FlightSteeringMode.storageKey) private var steeringMode: FlightSteeringMode = .tilt
+    @AppStorage(ObstacleSetting.flightKey) private var obstacles: ObstacleSetting = .on
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var isCompact: Bool { verticalSizeClass == .compact }
 
@@ -44,12 +45,17 @@ struct FlightMenuView: View {
                     .font(.system(size: isCompact ? 22 : 34, weight: .black, design: .rounded))
                     .italic()
                     .foregroundStyle(LinearGradient(colors: [.cyan, .white], startPoint: .leading, endPoint: .trailing))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 8)
+                boosterShop
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             ZStack {
-                TurntablePreview(modelID: selectedPlane.id, cameraPosition: [8.5, 3.6, 10], cameraTarget: [0, 1.3, 0], modelHeight: 1.6) {
-                    PlaneFactory.build(selectedPlane).root
+                TurntablePreview(modelID: selectedPlane.id + (hasBoosters ? "-boost" : ""), cameraPosition: [8.5, 3.6, 10],
+                                 cameraTarget: [0, 1.3, 0], modelHeight: 1.6) {
+                    PlaneFactory.build(selectedPlane, withBoosters: hasBoosters).root
                 }
                 if !progress.isUnlocked(item: selectedPlane.itemID, price: selectedPlane.price) {
                     VStack {
@@ -85,6 +91,43 @@ struct FlightMenuView: View {
                 }
             }
             .foregroundStyle(.white)
+        }
+    }
+
+    private var hasBoosters: Bool {
+        progress.isUnlocked(item: FlightGame.boostItemID, price: FlightGame.boostPrice)
+    }
+
+    /// One-time purchase of the booster nozzles for all planes.
+    @ViewBuilder
+    private var boosterShop: some View {
+        if hasBoosters {
+            Label("Düsen", systemImage: "checkmark.circle.fill")
+                .font(isCompact ? .caption.bold() : .headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, isCompact ? 6 : 8)
+                .background(.green.opacity(0.6), in: .capsule)
+                .accessibilityLabel("Düsen gekauft")
+        } else {
+            let canAfford = progress.coins >= FlightGame.boostPrice
+            Button {
+                progress.buy(item: FlightGame.boostItemID, price: FlightGame.boostPrice)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "flame.fill")
+                    Text(isCompact ? "Düsen" : "Düsen kaufen")
+                        .lineLimit(1)
+                    CoinLabel(amount: FlightGame.boostPrice)
+                }
+                .font(isCompact ? .caption.bold() : .headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, isCompact ? 6 : 8)
+                .background(canAfford ? AnyShapeStyle(Color.red) : AnyShapeStyle(.white.opacity(0.15)), in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .disabled(!canAfford)
         }
     }
 
@@ -135,6 +178,9 @@ struct FlightMenuView: View {
                         ($0.title, $0.systemImage)
                     }
                     .padding(.top, isCompact ? 0 : 8)
+                    OptionPicker(title: "Hindernisse", options: ObstacleSetting.allCases, selection: $obstacles, isCompact: isCompact) {
+                        ($0.title, $0.systemImage)
+                    }
                     .padding(.bottom, 2)
                 }
             }

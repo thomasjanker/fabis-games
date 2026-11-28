@@ -164,6 +164,29 @@ struct TiltHint: View {
     }
 }
 
+/// Makes the car hop, e.g. over an animal. Available after buying the jump.
+struct JumpButton: View {
+    var scale: CGFloat = 1
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: "arrow.up.forward.circle.fill")
+                    .font(.system(size: 30 * scale, weight: .heavy))
+                Text("SPRUNG")
+                    .font(.system(size: 13 * scale, weight: .black, design: .rounded))
+            }
+            .foregroundStyle(.white)
+            .frame(width: 88 * scale, height: 88 * scale)
+            .background(Color.orange.opacity(0.75), in: .circle)
+            .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 3))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Springen")
+    }
+}
+
 struct PedalControls: View {
     let game: RaceGame
     var scale: CGFloat = 1

@@ -13,9 +13,13 @@ struct RaceView: View {
     @State private var tilt = TiltSteering()
     @AppStorage(SteeringMode.storageKey) private var steeringMode: SteeringMode = .buttons
 
+    private let canJump: Bool
+
     init(car: CarSpec, track: TrackSpec, progress: PlayerProgress, onExit: @escaping () -> Void) {
         self.onExit = onExit
-        let game = RaceGame(car: car, track: track)
+        canJump = progress.isUnlocked(item: RaceGame.jumpItemID, price: RaceGame.jumpPrice)
+        let withAnimals = UserDefaults.standard.string(forKey: ObstacleSetting.rallyKey) != ObstacleSetting.off.rawValue
+        let game = RaceGame(car: car, track: track, withAnimals: withAnimals)
         // Every coin goes straight into the wallet, so nothing is lost when leaving early.
         game.onCoinCollected = { progress.addCoins(RaceGame.coinValue) }
         game.onAnimalHit = { progress.removeCoins(RaceGame.animalPenalty) }
@@ -36,7 +40,7 @@ struct RaceView: View {
             if game.phase == .loading {
                 LoadingView(track: game.track)
             } else {
-                RaceHUD(game: game, steeringMode: steeringMode, onExit: onExit)
+                RaceHUD(game: game, steeringMode: steeringMode, canJump: canJump, onExit: onExit)
             }
         }
         .background(.black)
@@ -75,6 +79,7 @@ private struct LoadingView: View {
 private struct RaceHUD: View {
     let game: RaceGame
     let steeringMode: SteeringMode
+    let canJump: Bool
     let onExit: () -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -117,6 +122,9 @@ private struct RaceHUD: View {
                     Spacer()
                     if !isCompact {
                         SpeedometerPanel(game: game, size: 170)
+                    }
+                    if canJump {
+                        JumpButton(scale: controlScale) { game.jump() }
                     }
                     PedalControls(game: game, scale: controlScale)
                 }

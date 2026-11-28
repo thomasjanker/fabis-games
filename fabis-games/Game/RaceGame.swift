@@ -21,6 +21,7 @@ final class RaceGame {
 
     let car: CarSpec
     let track: TrackSpec
+    let withAnimals: Bool
 
     // State shown by the HUD. Only updated when the displayed value changes.
     private(set) var phase: Phase = .loading
@@ -39,6 +40,11 @@ final class RaceGame {
     static let animalPenalty = 50
     /// Value of a single coin on the track.
     static let coinValue = 5
+    /// The jump can be bought once in the menu.
+    static let jumpItemID = "rally.jump"
+    static let jumpPrice = 150
+    /// Above this height the car flies over animals.
+    static let jumpClearance: Float = 0.6
 
     /// Set by the on-screen controls.
     @ObservationIgnored var input = DriverInput()
@@ -73,9 +79,10 @@ final class RaceGame {
     @ObservationIgnored private var dustRate: Float = 0
     @ObservationIgnored private var elapsed: Float = 0
 
-    init(car: CarSpec, track: TrackSpec) {
+    init(car: CarSpec, track: TrackSpec, withAnimals: Bool = true) {
         self.car = car
         self.track = track
+        self.withAnimals = withAnimals
         self.geometry = TrackGeometry(spec: track)
         self.physics = CarPhysics(spec: car)
     }
@@ -321,6 +328,7 @@ final class RaceGame {
     private func makeAnimals() -> Entity {
         let root = Entity()
         root.name = "animals"
+        guard withAnimals else { return root }
         let kinds = AnimalKind.kinds(for: track.theme)
         var distanceAlong: Float = 90
         var count = 0
@@ -387,7 +395,14 @@ final class RaceGame {
         }
     }
 
+    /// Makes the car hop (only while racing).
+    func jump() {
+        guard phase == .racing else { return }
+        physics.jump()
+    }
+
     private func checkAnimalHits() {
+        guard physics.height < Self.jumpClearance else { return }
         for animal in animals where animal.isActive && animal.root.isEnabled {
             let point = geometry.points[animal.trackIndex]
             let normal = geometry.normal(at: animal.trackIndex)
@@ -412,12 +427,14 @@ final class RaceGame {
     private func updateVisuals(dt: Float) {
         guard let rig else { return }
         let position = SIMD3<Float>(physics.position.x, 0, physics.position.y)
-        rig.root.position = position
+        rig.root.position = position + [0, physics.height, 0]
         rig.root.orientation = simd_quatf(angle: physics.heading, axis: [0, 1, 0])
 
         // Body leans out of corners and dives when braking. A bit of shaking off the road.
         let roll = min(max(physics.lateralAcceleration * 0.01, -0.07), 0.07)
-        let pitch = min(max(-physics.longitudinalAcceleration * 0.005, -0.04), 0.04)
+        // In the air the nose tips up and then down for the landing.
+        let airPitch = physics.isAirborne ? -physics.verticalVelocity * 0.02 : 0
+        let pitch = min(max(-physics.longitudinalAcceleration * 0.005, -0.04), 0.04) + airPitch
         rig.body.orientation = simd_quatf(angle: pitch, axis: [1, 0, 0]) * simd_quatf(angle: roll, axis: [0, 0, 1])
         let shake = isOffRoad ? sin(elapsed * 45) * min(physics.speed / 20, 1) * 0.02 : 0
         rig.body.position = [0, shake, 0]

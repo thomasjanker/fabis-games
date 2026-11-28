@@ -39,7 +39,9 @@ struct FlightView: View {
 
     init(plane: PlaneSpec, course: FlightCourseSpec, progress: PlayerProgress, onExit: @escaping () -> Void) {
         self.onExit = onExit
-        let game = FlightGame(plane: plane, course: course)
+        let withObstacles = UserDefaults.standard.string(forKey: ObstacleSetting.flightKey) != ObstacleSetting.off.rawValue
+        let hasBoosters = progress.isUnlocked(item: FlightGame.boostItemID, price: FlightGame.boostPrice)
+        let game = FlightGame(plane: plane, course: course, withObstacles: withObstacles, hasBoosters: hasBoosters)
         game.onCoins = { progress.addCoins($0) }
         game.onPenalty = { progress.removeCoins($0) }
         _game = State(initialValue: game)
@@ -128,6 +130,9 @@ private struct FlightHUD: View {
                         TiltHint()
                     }
                     Spacer()
+                    if game.hasBoosters {
+                        BoostButton(game: game, scale: isCompact ? 0.8 : 1)
+                    }
                     StuntButtons(game: game, scale: isCompact ? 0.8 : 1)
                 }
             }
@@ -326,7 +331,44 @@ private struct FlightResultView: View {
 
 // MARK: - Controls
 
-/// The two stunt buttons. The requested stunt lights up.
+/// Fires the booster nozzles; the ring shows how far they have recharged.
+private struct BoostButton: View {
+    let game: FlightGame
+    var scale: CGFloat = 1
+
+    var body: some View {
+        let ready = game.boostCharge >= 1 && !game.isBoosting
+        Button {
+            game.boost()
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(game.isBoosting ? Color.orange : Color.red.opacity(ready ? 0.85 : 0.4))
+                Circle()
+                    .trim(from: 0, to: CGFloat(game.isBoosting ? 1 : game.boostCharge))
+                    .stroke(.white, style: StrokeStyle(lineWidth: 5 * scale, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(4 * scale)
+                VStack(spacing: 2) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 30 * scale, weight: .heavy))
+                    Text("TURBO")
+                        .font(.system(size: 13 * scale, weight: .black, design: .rounded))
+                }
+                .foregroundStyle(.white)
+            }
+            .frame(width: 100 * scale, height: 100 * scale)
+            .scaleEffect(game.isBoosting ? 1.08 : 1)
+            .animation(.spring(duration: 0.3), value: game.isBoosting)
+        }
+        .buttonStyle(.plain)
+        .disabled(!ready || game.phase != .flying)
+        .accessibilityLabel("Turbo")
+        .accessibilityValue(ready ? "Bereit" : "Lädt")
+    }
+}
+
+/// The stunt buttons. The requested stunt lights up.
 private struct StuntButtons: View {
     let game: FlightGame
     var scale: CGFloat = 1

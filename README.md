@@ -4,7 +4,7 @@
 
 Eine Spielesammlung für iPhone und iPad, gebaut mit **SwiftUI** und **RealityKit**.
 Auf dem Startbildschirm wählst du das Spiel – **Rallye** oder **Stuntflug**.
-Die Münzen aus allen Spielen landen in einer gemeinsamen Spardose. Damit kaufst du neue Autos, Strecken, Flugzeuge und Parcours.
+Die Münzen aus allen Spielen landen in einer gemeinsamen Spardose. Damit kaufst du neue Autos, Strecken, Flugzeuge und Parcours – und Extras wie den **Sprung** fürs Auto oder **Düsen** fürs Flugzeug.
 
 ![Startbildschirm mit Spieleauswahl](docs/images/hub.jpg)
 
@@ -38,6 +38,11 @@ Unterwegs sammelst du Münzen, aber Vorsicht vor den Tieren auf der Straße!
 
 - **Münzen** schweben in kleinen Gruppen über der Straße. Jede Münze ist **5** wert, und jede Runde sind alle Münzen wieder da.
 - **Tiere** laufen quer über die Straße. Wer eins anfährt, wird ausgebremst und **verliert 50 Münzen** (aber nie unter 0).
+- Im Menü lässt sich unter **Tiere: Mit / Ohne** auswählen, ob Tiere auf der Strecke sind.
+
+### Sprung 🦘
+
+Im Rallye-Menü oben rechts kann man einmalig den **Sprung für 150 Münzen** kaufen. Danach gibt es im Rennen den Knopf **SPRUNG** neben der Bremse: Das Auto hüpft kurz in die Luft und kann so **über Tiere springen**, ohne Münzen zu verlieren. Bäume und Felsen sind allerdings zu hoch.
 
 ### Lenkung
 
@@ -47,7 +52,7 @@ Unterwegs sammelst du Münzen, aber Vorsicht vor den Tieren auf der Straße!
 | **Lenkrad** | Das Lenkrad auf dem Display mit dem Finger drehen – beim Loslassen springt es zurück |
 | **Neigen** | Das iPhone/iPad wie ein Lenkrad nach links oder rechts kippen |
 
-Rechts unten sind **Gas** und **Bremse** (im Stand fährt das Auto rückwärts).
+Rechts unten sind **Gas** und **Bremse** (im Stand fährt das Auto rückwärts) und – wenn gekauft – der **Sprung**.
 
 ---
 
@@ -61,7 +66,8 @@ Fliege einen Parcours hoch über der Landschaft, sammle Münzen, weiche Hinderni
 
 - **Münzen:** Große goldene Münzen schweben in Gruppen entlang der Strecke, mal links, mal rechts, mal höher oder tiefer. Jede Münze ist **5** wert.
 - **Stunts:** An den farbigen Ringen steht, welcher Stunt gefragt ist. Danach erscheint z. B. „Jetzt LOOPING!“, und der passende Knopf leuchtet. Wer den richtigen Stunt rechtzeitig fliegt, bekommt **25 Münzen** extra.
-- **Hindernisse:** Heißluftballons, Vogelschwärme und Gewitterwolken stehen mitten auf der Ideallinie – dort hat die Leuchtspur eine Lücke. Wer dagegen fliegt, wird durchgeschüttelt und **verliert 50 Münzen** (aber nie unter 0).
+- **Hindernisse:** Heißluftballons, Vogelschwärme und Gewitterwolken stehen mitten auf der Ideallinie – dort hat die Leuchtspur eine Lücke. Wer dagegen fliegt, wird durchgeschüttelt und **verliert 50 Münzen** (aber nie unter 0). Im Menü lässt sich unter **Hindernisse: Mit / Ohne** auch ganz ohne Hindernisse fliegen.
+- **Düsen 🔥:** Im Flugmenü oben rechts kann man einmalig **Düsen für 1000 Münzen** kaufen – zwei Raketendüsen unter den Flügeln, für alle Flugzeuge. Mit dem Knopf **TURBO** fliegt das Flugzeug 3 Sekunden lang viel schneller, danach laden die Düsen 5 Sekunden nach.
 - **Flughilfe:** Ein Autopilot lenkt sanft mit und hält das Flugzeug auf Kurs, eine Leuchtspur zeigt den Weg. Abstürzen kann man nicht – wird es zu tief, zieht das Flugzeug von selbst hoch. Nur ausweichen muss man selbst!
 - **Ziel:** Am Ende zeigt der Ergebnis-Bildschirm Münzen, Stunts, Zusammenstöße und die Flugzeit.
 
@@ -83,6 +89,7 @@ Fliege einen Parcours hoch über der Landschaft, sammle Münzen, weiche Hinderni
 | **Neigen** | Gerät nach links/rechts kippen = Kurve fliegen, oben zu dir kippen = steigen, von dir weg = sinken |
 | **Joystick** | Den Knopf links unten in die gewünschte Richtung ziehen (nach oben = steigen) |
 | **Stunt-Knöpfe** | Rolle, Looping, Schraube und Rückenflug rechts unten |
+| **TURBO** | Zündet die Düsen (nur wenn gekauft) |
 
 ### Flugzeuge
 

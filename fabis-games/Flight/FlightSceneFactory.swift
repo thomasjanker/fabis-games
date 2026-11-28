@@ -63,7 +63,8 @@ struct FlightScene {
 }
 
 enum FlightSceneFactory {
-    static func build(spec: FlightCourseSpec, geometry: FlightCourseGeometry) async -> FlightScene {
+    static func build(spec: FlightCourseSpec, geometry: FlightCourseGeometry, withObstacles: Bool) async -> FlightScene {
+        let obstacleSpots = withObstacles ? geometry.obstacles : []
         let root = Entity()
         root.name = "course"
 
@@ -84,7 +85,7 @@ enum FlightSceneFactory {
         while d < geometry.length {
             let point = geometry.point(atDistance: d)
             // Leave a gap at every obstacle so it's clear the line can't be followed there.
-            let blocked = geometry.obstacles.contains { distance($0.position, point) < $0.kind.radius + 8 }
+            let blocked = obstacleSpots.contains { distance($0.position, point) < $0.kind.radius + 8 }
             if !blocked {
                 trail.addBox(center: point, size: [0.35, 0.35, 0.35], yaw: .pi / 4)
             }
@@ -138,7 +139,7 @@ enum FlightSceneFactory {
 
         // Obstacles on the ideal line.
         var obstacles: [ObstacleVisual] = []
-        for (index, obstacle) in geometry.obstacles.enumerated() {
+        for (index, obstacle) in obstacleSpots.enumerated() {
             let visual = ObstacleFactory.build(obstacle.kind, at: obstacle.position, index: index)
             if obstacle.kind == .birds {
                 // The flock flies towards the plane.

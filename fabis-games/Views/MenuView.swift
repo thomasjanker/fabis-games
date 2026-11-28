@@ -14,6 +14,7 @@ struct MenuView: View {
     let onBack: () -> Void
 
     @AppStorage(SteeringMode.storageKey) private var steeringMode: SteeringMode = .buttons
+    @AppStorage(ObstacleSetting.rallyKey) private var obstacles: ObstacleSetting = .on
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     /// iPhones in landscape have little height, so everything gets smaller there.
@@ -48,6 +49,8 @@ struct MenuView: View {
                     .foregroundStyle(
                         LinearGradient(colors: [.yellow, .orange], startPoint: .leading, endPoint: .trailing)
                     )
+                Spacer(minLength: 8)
+                jumpShop
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -88,6 +91,39 @@ struct MenuView: View {
                 }
             }
             .foregroundStyle(.white)
+        }
+    }
+
+    /// One-time purchase of the jump; shows a tick once bought.
+    @ViewBuilder
+    private var jumpShop: some View {
+        if progress.isUnlocked(item: RaceGame.jumpItemID, price: RaceGame.jumpPrice) {
+            Label("Sprung", systemImage: "checkmark.circle.fill")
+                .font(isCompact ? .caption.bold() : .headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, isCompact ? 6 : 8)
+                .background(.green.opacity(0.6), in: .capsule)
+                .accessibilityLabel("Sprung gekauft")
+        } else {
+            let canAfford = progress.coins >= RaceGame.jumpPrice
+            Button {
+                progress.buy(item: RaceGame.jumpItemID, price: RaceGame.jumpPrice)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.up.forward.circle.fill")
+                    Text(isCompact ? "Sprung" : "Sprung kaufen")
+                        .lineLimit(1)
+                    CoinLabel(amount: RaceGame.jumpPrice)
+                }
+                .font(isCompact ? .caption.bold() : .headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, isCompact ? 6 : 8)
+                .background(canAfford ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.white.opacity(0.15)), in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .disabled(!canAfford)
         }
     }
 
@@ -136,7 +172,10 @@ struct MenuView: View {
                     }
                     steeringPicker
                         .padding(.top, isCompact ? 0 : 8)
-                        .padding(.bottom, 2)
+                    OptionPicker(title: "Tiere", options: ObstacleSetting.allCases, selection: $obstacles, isCompact: isCompact) {
+                        ($0.title, $0.systemImage)
+                    }
+                    .padding(.bottom, 2)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)

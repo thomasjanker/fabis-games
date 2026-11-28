@@ -62,6 +62,17 @@ struct CarPhysics {
     /// How much the car is sliding sideways (m/s).
     var slip: Float { abs(dot(velocity, right)) }
 
+    /// Height above the road while jumping.
+    var height: Float = 0
+    var verticalVelocity: Float = 0
+    var isAirborne: Bool { height > 0.01 || verticalVelocity > 0 }
+
+    /// Hops into the air; only possible with all four wheels on the ground.
+    mutating func jump() {
+        guard !isAirborne else { return }
+        verticalVelocity = 7
+    }
+
     mutating func update(dt: Float, input: DriverInput, surface: Surface) {
         var vf = dot(velocity, forward)
         var vl = dot(velocity, right)
@@ -114,6 +125,16 @@ struct CarPhysics {
 
         velocity = forward * vf + right * vl
         position += velocity * dt
+
+        // Jumping: simple gravity, landing back on the road.
+        if isAirborne {
+            height += verticalVelocity * dt
+            verticalVelocity -= 20 * dt
+            if height <= 0 {
+                height = 0
+                verticalVelocity = 0
+            }
+        }
 
         // Values for the visual effects.
         wheelRotation += vf * dt

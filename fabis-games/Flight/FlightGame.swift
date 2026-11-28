@@ -39,15 +39,26 @@ final class FlightGame {
     static let stuntBonus = 25
     /// Coins lost when flying into an obstacle.
     static let obstaclePenalty = 50
+    /// The booster nozzles can be bought once in the menu.
+    static let boostItemID = "flight.boost"
+    static let boostPrice = 1000
+    static let boostDuration: Float = 3
+    static let boostRecharge: Float = 5
+    static let boostSpeedFactor: Float = 1.7
     /// How close the plane has to get to pick up a coin.
     static let coinPickupRadius: Float = 3.3
 
     let plane: PlaneSpec
     let course: FlightCourseSpec
+    let withObstacles: Bool
+    let hasBoosters: Bool
 
     private(set) var phase: Phase = .loading
     private(set) var coinsCollected = 0
     private(set) var obstaclesHit = 0
+    /// 0 … 1, how far the boosters have recharged (1 = ready).
+    private(set) var boostCharge: Float = 1
+    private(set) var isBoosting = false
     private(set) var stuntsDone = 0
     private(set) var coinsEarned = 0
     private(set) var displayTime: Double = 0
@@ -74,6 +85,9 @@ final class FlightGame {
     @ObservationIgnored private var coins: [Entity] = []
     @ObservationIgnored private var obstacles: [ObstacleVisual] = []
     @ObservationIgnored private var shakeTime: Float = 0
+    @ObservationIgnored private var boostTime: Float = 0
+    @ObservationIgnored private var rawBoostCharge: Float = 1
+    @ObservationIgnored private var fieldOfView: Float = 65
     @ObservationIgnored private var rig: PlaneRig?
     @ObservationIgnored private let camera = Entity()
     @ObservationIgnored private let sun = DirectionalLight()
@@ -101,22 +115,24 @@ final class FlightGame {
     @ObservationIgnored private var cameraPosition: SIMD3<Float> = .zero
     @ObservationIgnored private var cameraUp: SIMD3<Float> = [0, 1, 0]
 
-    init(plane: PlaneSpec, course: FlightCourseSpec) {
+    init(plane: PlaneSpec, course: FlightCourseSpec, withObstacles: Bool = true, hasBoosters: Bool = false) {
         self.plane = plane
         self.course = course
+        self.withObstacles = withObstacles
+        self.hasBoosters = hasBoosters
         self.geometry = FlightCourseGeometry(spec: course)
     }
 
     // MARK: - Setup
 
     func buildScene(in content: RealityViewCameraContent) async {
-        let scene = await FlightSceneFactory.build(spec: course, geometry: geometry)
+        let scene = await FlightSceneFactory.build(spec: course, geometry: geometry, withObstacles: withObstacles)
         content.add(scene.root)
         rings = scene.rings
         coins = scene.coins
         obstacles = scene.obstacles
 
-        let rig = PlaneFactory.build(plane, withSmoke: true)
+        let rig = PlaneFactory.build(plane, withSmoke: true, withBoosters: hasBoosters)
         content.add(rig.root)
         self.rig = rig
 
@@ -163,6 +179,10 @@ final class FlightGame {
         countdownRemaining = 3
         phase = .countdown(3)
         input = FlightInput()
+        boostTime = 0
+        boostCharge = 1
+        rawBoostCharge = 1
+        isBoosting = false
         for ring in rings { ring.set(.waiting) }
         for coin in coins { coin.isEnabled = true }
         for obstacle in obstacles {
@@ -176,6 +196,30 @@ final class FlightGame {
         cameraPosition = position - forward * 14 + up * 4
         cameraUp = [0, 1, 0]
         updateVisuals(dt: 0)
+    }
+
+    // MARK: - Boost
+
+    /// Fires the booster nozzles when they're bought and charged.
+    func boost() {
+        guard hasBoosters, phase == .flying, !isBoosting, boostCharge >= 1 else { return }
+        isBoosting = true
+        boostTime = 0
+        boostCharge = 0
+        rawBoostCharge = 0
+    }
+
+    private func updateBoost(dt: Float) {
+        if isBoosting {
+            boostTime += dt
+            if boostTime >= Self.boostDuration { isBoosting = false }
+        } else if rawBoostCharge < 1 {
+            rawBoostCharge = min(rawBoostCharge + dt / Self.boostRecharge, 1)
+            // Only publish in small steps so the HUD doesn't redraw every frame.
+            if rawBoostCharge >= 1 || rawBoostCharge - boostCharge >= 0.02 {
+                boostCharge = rawBoostCharge
+            }
+        }
     }
 
     // MARK: - Stunts
@@ -288,7 +332,8 @@ final class FlightGame {
         updateStunt(dt: dt)
 
         let (forward, _) = axes()
-        position += forward * plane.speed * dt
+        updateBoost(dt: dt)
+        position += forward * plane.speed * (isBoosting ? Self.boostSpeedFactor : 1) * dt
 
         // Never crash: the plane is lifted when it gets too close to the ground.
         let ground = geometry.terrainHeight(at: SIMD2(position.x, position.z))
@@ -451,6 +496,20 @@ final class FlightGame {
                 emitter.mainEmitter.birthRate = rate
                 smoke.components.set(emitter)
             }
+        }
+
+        // Booster flames flicker while boosting; the view widens for a feeling of speed.
+        for (index, flame) in rig.boosterFlames.enumerated() {
+            flame.isEnabled = isBoosting
+            if isBoosting {
+                flame.scale = SIMD3(1, 1, 0.85 + 0.3 * abs(sin(elapsed * 30 + Float(index))))
+            }
+        }
+        let targetFOV: Float = isBoosting ? 82 : 65
+        fieldOfView += (targetFOV - fieldOfView) * min(1, 3 * dt)
+        if var lens = camera.components[PerspectiveCameraComponent.self], abs(lens.fieldOfViewInDegrees - fieldOfView) > 0.05 {
+            lens.fieldOfViewInDegrees = fieldOfView
+            camera.components.set(lens)
         }
 
         // Spinning coins.

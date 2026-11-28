@@ -15,16 +15,19 @@ final class PlaneRig {
     let propeller: Entity?
     /// Smoke trail emitter at the tail, `nil` in the menu preview.
     let smoke: Entity?
+    /// Flames of the bought booster nozzles, shown while boosting.
+    let boosterFlames: [Entity]
 
-    init(root: Entity, propeller: Entity?, smoke: Entity?) {
+    init(root: Entity, propeller: Entity?, smoke: Entity?, boosterFlames: [Entity] = []) {
         self.root = root
         self.propeller = propeller
         self.smoke = smoke
+        self.boosterFlames = boosterFlames
     }
 }
 
 enum PlaneFactory {
-    static func build(_ spec: PlaneSpec, withSmoke: Bool = false) -> PlaneRig {
+    static func build(_ spec: PlaneSpec, withSmoke: Bool = false, withBoosters: Bool = false) -> PlaneRig {
         let root = Entity()
         root.name = spec.id
         let paint = paintMaterial(spec.paint)
@@ -119,7 +122,51 @@ enum PlaneFactory {
             root.addChild(emitter)
             smoke = emitter
         }
-        return PlaneRig(root: root, propeller: propeller, smoke: smoke)
+        let flames = withBoosters ? addBoosters(to: root, style: spec.style) : []
+        return PlaneRig(root: root, propeller: propeller, smoke: smoke, boosterFlames: flames)
+    }
+
+    /// Two rocket nozzles under the wings. Returns their flames (hidden until boosting).
+    private static func addBoosters(to root: Entity, style: PlaneStyle) -> [Entity] {
+        let casing = TrackFactory.colorMaterial([0.25, 0.26, 0.3], roughness: 0.3, metallic: 0.9)
+        let stripe = TrackFactory.colorMaterial([0.95, 0.15, 0.1], roughness: 0.4)
+        var flame = PhysicallyBasedMaterial()
+        flame.baseColor = .init(tint: UIColor(red: 1, green: 0.6, blue: 0.1, alpha: 1))
+        flame.emissiveColor = .init(color: UIColor(red: 1, green: 0.55, blue: 0.1, alpha: 1))
+        flame.emissiveIntensity = 6
+        var core = PhysicallyBasedMaterial()
+        core.baseColor = .init(tint: .white)
+        core.emissiveColor = .init(color: UIColor(red: 1, green: 0.95, blue: 0.7, alpha: 1))
+        core.emissiveIntensity = 8
+
+        let y: Float = style == .biplane ? -0.75 : -0.65
+        let x: Float = style == .jet ? 2.0 : 1.8
+        var flames: [Entity] = []
+        for side: Float in [-1, 1] {
+            let pod = cylinder(radius: 0.3, length: 2.0, casing, at: [side * x, y, 0.2], axis: .z)
+            root.addChild(pod)
+            root.addChild(cylinder(radius: 0.32, length: 0.25, stripe, at: [side * x, y, 0.9], axis: .z))
+            let tip = ModelEntity(mesh: .generateCone(height: 0.5, radius: 0.3), materials: [casing])
+            tip.position = [side * x, y, 1.45]
+            tip.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+            root.addChild(tip)
+
+            // Flame cones pointing backwards.
+            let fire = Entity()
+            fire.position = [side * x, y, -0.8]
+            let outer = ModelEntity(mesh: .generateCone(height: 1.8, radius: 0.28), materials: [flame])
+            outer.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
+            outer.position = [0, 0, -0.9]
+            fire.addChild(outer)
+            let inner = ModelEntity(mesh: .generateCone(height: 1.0, radius: 0.15), materials: [core])
+            inner.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
+            inner.position = [0, 0, -0.5]
+            fire.addChild(inner)
+            fire.isEnabled = false
+            root.addChild(fire)
+            flames.append(fire)
+        }
+        return flames
     }
 
     // MARK: - Parts

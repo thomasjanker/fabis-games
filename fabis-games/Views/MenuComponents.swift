@@ -118,32 +118,63 @@ struct OptionPicker<Option: Hashable & Identifiable>: View {
     let label: (Option) -> (title: String, systemImage: String)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(isCompact ? .subheadline.bold() : .headline)
-                .foregroundStyle(.white)
-            HStack(spacing: 8) {
-                ForEach(options) { option in
-                    let isSelected = option == selection
-                    let info = label(option)
-                    Button {
-                        selection = option
-                    } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: info.systemImage)
-                                .font(isCompact ? .body : .title3)
-                            Text(info.title)
-                                .font(.caption.bold())
+        // On small screens the title sits next to the buttons to save height.
+        if isCompact {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.caption.bold())
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: 66, alignment: .leading)
+                buttons
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                buttons
+            }
+        }
+    }
+
+    private var buttons: some View {
+        HStack(spacing: isCompact ? 6 : 8) {
+            ForEach(options) { option in
+                let isSelected = option == selection
+                let info = label(option)
+                Button {
+                    selection = option
+                } label: {
+                    Group {
+                        if isCompact {
+                            HStack(spacing: 4) {
+                                Image(systemName: info.systemImage)
+                                Text(info.title)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.6)
+                            }
+                            .font(.caption.bold())
+                        } else {
+                            VStack(spacing: 4) {
+                                Image(systemName: info.systemImage)
+                                    .font(.title3)
+                                Text(info.title)
+                                    .font(.caption.bold())
+                            }
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, isCompact ? 5 : 8)
-                        .foregroundStyle(isSelected ? .black : .white)
-                        .background(isSelected ? AnyShapeStyle(.yellow) : AnyShapeStyle(.white.opacity(0.12)),
-                                    in: .rect(cornerRadius: 12))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, isCompact ? 7 : 8)
+                    .padding(.horizontal, isCompact ? 4 : 0)
+                    .foregroundStyle(isSelected ? .black : .white)
+                    .background(isSelected ? AnyShapeStyle(.yellow) : AnyShapeStyle(.white.opacity(0.12)),
+                                in: .rect(cornerRadius: isCompact ? 10 : 12))
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityLabel("\(title): \(info.title)")
             }
         }
     }
