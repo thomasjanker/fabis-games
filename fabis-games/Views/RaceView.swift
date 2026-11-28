@@ -10,10 +10,16 @@ import SwiftUI
 struct RaceView: View {
     let onExit: () -> Void
     @State private var game: RaceGame
+    @State private var tilt = TiltSteering()
+    @AppStorage(SteeringMode.storageKey) private var steeringMode: SteeringMode = .buttons
 
-    init(car: CarSpec, track: TrackSpec, onExit: @escaping () -> Void) {
+    init(car: CarSpec, track: TrackSpec, progress: PlayerProgress, onExit: @escaping () -> Void) {
         self.onExit = onExit
-        _game = State(initialValue: RaceGame(car: car, track: track))
+        let game = RaceGame(car: car, track: track)
+        // Every coin goes straight into the wallet, so nothing is lost when leaving early.
+        game.onCoinCollected = { progress.addCoins(1) }
+        game.onAnimalHit = { progress.removeCoins(RaceGame.animalPenalty) }
+        _game = State(initialValue: game)
     }
 
     var body: some View {
@@ -30,12 +36,19 @@ struct RaceView: View {
             if game.phase == .loading {
                 LoadingView(track: game.track)
             } else {
-                RaceHUD(game: game, onExit: onExit)
+                RaceHUD(game: game, steeringMode: steeringMode, onExit: onExit)
             }
         }
         .background(.black)
+        .onAppear {
+            if steeringMode == .tilt {
+                tilt.start()
+                game.steeringProvider = { [tilt] in tilt.steering }
+            }
+        }
         .onDisappear {
             game.stop()
+            tilt.stop()
         }
     }
 }
@@ -61,6 +74,7 @@ private struct LoadingView: View {
 /// Everything drawn on top of the 3D view.
 private struct RaceHUD: View {
     let game: RaceGame
+    let steeringMode: SteeringMode
     let onExit: () -> Void
 
     var body: some View {
@@ -83,7 +97,14 @@ private struct RaceHUD: View {
                 }
                 Spacer()
                 HStack(alignment: .bottom, spacing: 16) {
-                    SteeringControls(game: game)
+                    switch steeringMode {
+                    case .buttons:
+                        SteeringControls(game: game)
+                    case .wheel:
+                        SteeringWheelControl(game: game)
+                    case .tilt:
+                        TiltHint()
+                    }
                     Spacer()
                     SpeedometerPanel(game: game)
                     PedalControls(game: game)
@@ -93,6 +114,7 @@ private struct RaceHUD: View {
             .padding(.vertical, 20)
 
             CountdownOverlay(game: game)
+            AnimalHitBanner(game: game)
 
             if game.phase == .finished {
                 FinishView(game: game, onExit: onExit)
@@ -122,6 +144,13 @@ private struct LapPanel: View {
                 Text(RaceGame.format(game.displayTime))
                     .font(.title2.bold())
                     .monospacedDigit()
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text("MÜNZEN")
+                    .font(.caption2.bold())
+                    .foregroundStyle(.white.opacity(0.7))
+                CoinLabel(amount: game.coinsCollected)
+                    .font(.title2.bold())
             }
         }
         .foregroundStyle(.white)
@@ -153,6 +182,32 @@ private struct SpeedometerPanel: View {
     var body: some View {
         Speedometer(speed: game.speedKmh)
             .frame(width: 170, height: 170)
+    }
+}
+
+/// Short red warning after driving into an animal.
+private struct AnimalHitBanner: View {
+    let game: RaceGame
+
+    var body: some View {
+        VStack {
+            if game.showsAnimalHit {
+                HStack(spacing: 10) {
+                    Text("Autsch!")
+                    CoinLabel(amount: -RaceGame.animalPenalty)
+                }
+                .font(.system(size: 34, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .background(.red.opacity(0.85), in: .capsule)
+                .transition(.scale.combined(with: .opacity))
+                .padding(.top, 90)
+            }
+            Spacer()
+        }
+        .animation(.spring(duration: 0.3), value: game.showsAnimalHit)
+        .allowsHitTesting(false)
     }
 }
 
@@ -191,6 +246,8 @@ private struct FinishView: View {
                 .font(.system(size: 44))
             Text("Ziel!")
                 .font(.system(size: 44, weight: .black, design: .rounded))
+            CoinLabel(amount: game.coinsCollected, prefix: game.coinsCollected >= 0 ? "+" : "")
+                .font(.title.bold())
 
             VStack(spacing: 4) {
                 ForEach(Array(game.lapTimes.enumerated()), id: \.offset) { index, time in

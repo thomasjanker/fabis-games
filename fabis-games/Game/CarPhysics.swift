@@ -13,10 +13,15 @@ struct DriverInput {
     var brake = false
     var steerLeft = false
     var steerRight = false
+    /// Continuous steering from the steering wheel or tilting, -1 … 1. Overrides the buttons when set.
+    var analogSteering: Float?
 
     /// -1 (left) … 1 (right).
     var steering: Float {
-        (steerRight ? 1 : 0) - (steerLeft ? 1 : 0)
+        if let analogSteering {
+            return min(max(analogSteering, -1), 1)
+        }
+        return (steerRight ? 1 : 0) - (steerLeft ? 1 : 0)
     }
 }
 

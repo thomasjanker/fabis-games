@@ -30,9 +30,22 @@ final class RaceGame {
     private(set) var displayTime: Double = 0
     private(set) var lapTimes: [Double] = []
     private(set) var isOffRoad = false
+    /// Coins won in the current race (collected minus penalties for hitting animals).
+    private(set) var coinsCollected = 0
+    /// True for a moment after hitting an animal.
+    private(set) var showsAnimalHit = false
+
+    /// Coins lost when driving into an animal.
+    static let animalPenalty = 50
 
     /// Set by the on-screen controls.
     @ObservationIgnored var input = DriverInput()
+    /// Called for every coin the car drives through.
+    @ObservationIgnored var onCoinCollected: (() -> Void)?
+    /// Called when the car hits an animal.
+    @ObservationIgnored var onAnimalHit: (() -> Void)?
+    /// Polled every frame for continuous steering, e.g. from tilting the device.
+    @ObservationIgnored var steeringProvider: (() -> Float?)?
 
     @ObservationIgnored private let geometry: TrackGeometry
     @ObservationIgnored private var physics: CarPhysics
@@ -41,6 +54,11 @@ final class RaceGame {
     @ObservationIgnored private let camera = Entity()
     @ObservationIgnored private let sun = DirectionalLight()
     @ObservationIgnored private var subscription: EventSubscription?
+    @ObservationIgnored private var coins: [(entity: Entity, position: SIMD2<Float>)] = []
+    @ObservationIgnored private var coinSpin: Float = 0
+    @ObservationIgnored private var animals: [Animal] = []
+    @ObservationIgnored private var animalRandom = SeededRandom(seed: 99)
+    @ObservationIgnored private var hitWarningRemaining: Float = 0
 
     @ObservationIgnored private var raceTime: Double = 0
     @ObservationIgnored private var lapStartTime: Double = 0
@@ -69,6 +87,10 @@ final class RaceGame {
         let scene = await TrackFactory.build(spec: track, geometry: geometry)
         content.add(scene.root)
         obstacles = scene.obstacles
+
+        let coinRoot = makeCoins()
+        content.add(coinRoot)
+        content.add(makeAnimals())
 
         let rig = CarFactory.build(car, dustColor: dustColor)
         content.add(rig.root)
@@ -111,6 +133,11 @@ final class RaceGame {
         displayTime = 0
         speedKmh = 0
         isOffRoad = false
+        coinsCollected = 0
+        showsAnimalHit = false
+        hitWarningRemaining = 0
+        respawnCoins()
+        respawnAnimals()
         phase = .countdown(3)
 
         // Put the camera straight behind the car.
@@ -152,6 +179,10 @@ final class RaceGame {
             break
         }
 
+        if let steeringProvider {
+            input.analogSteering = steeringProvider()
+        }
+
         // Only accept input while racing; afterwards the car rolls out.
         let activeInput = phase == .racing ? input : DriverInput()
 
@@ -170,8 +201,15 @@ final class RaceGame {
             _ = physics.collide(with: obstacle)
         }
 
+        updateAnimals(dt: dt)
         if phase == .racing {
+            collectCoins()
+            checkAnimalHits()
             trackLaps()
+        }
+        if hitWarningRemaining > 0 {
+            hitWarningRemaining -= dt
+            if hitWarningRemaining <= 0 { showsAnimalHit = false }
         }
 
         let speed = Int((physics.speed * 3.6).rounded())
@@ -210,9 +248,161 @@ final class RaceGame {
                 phase = .finished
             } else {
                 lap += 1
+                respawnCoins()
+                respawnAnimals()
             }
         }
         lastProgress = progress
+    }
+
+    // MARK: - Coins
+
+    /// Places small groups of coins along the road, alternating between the left, middle and right.
+    private func makeCoins() -> Entity {
+        let root = Entity()
+        root.name = "coins"
+
+        var gold = PhysicallyBasedMaterial()
+        gold.baseColor = .init(tint: UIColor(red: 1.0, green: 0.78, blue: 0.18, alpha: 1))
+        gold.metallic = .init(floatLiteral: 1)
+        gold.roughness = .init(floatLiteral: 0.25)
+        gold.emissiveColor = .init(color: UIColor(red: 1.0, green: 0.7, blue: 0.1, alpha: 1))
+        gold.emissiveIntensity = 0.35
+        let template = ModelEntity(mesh: .generateCylinder(height: 0.14, radius: 0.6), materials: [gold])
+        // Stand the disc upright; the parent entity spins it around Y.
+        template.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+
+        let groupSpacing: Float = 90
+        let coinSpacing: Float = 4.5
+        let coinsPerGroup = 4
+        let lanes: [Float] = [0, 0.55, -0.55, 0.3, -0.3]
+        var groupStart: Float = 45
+        var group = 0
+        while groupStart + Float(coinsPerGroup) * coinSpacing < geometry.length - 20 {
+            let lane = lanes[group % lanes.count] * geometry.halfWidth
+            for i in 0..<coinsPerGroup {
+                let distanceAlong = groupStart + Float(i) * coinSpacing
+                let index = geometry.distances.lastIndex(where: { $0 <= distanceAlong }) ?? 0
+                let p = geometry.points[index] + geometry.normal(at: index) * lane
+
+                let coin = Entity()
+                coin.position = [p.x, 1.2, p.y]
+                coin.addChild(template.clone(recursive: true))
+                root.addChild(coin)
+                coins.append((coin, p))
+            }
+            groupStart += groupSpacing
+            group += 1
+        }
+        return root
+    }
+
+    private func respawnCoins() {
+        for coin in coins {
+            coin.entity.isEnabled = true
+        }
+    }
+
+    private func collectCoins() {
+        for coin in coins where coin.entity.isEnabled {
+            if distance_squared(coin.position, physics.position) < 1.9 * 1.9 {
+                coin.entity.isEnabled = false
+                coinsCollected += 1
+                onCoinCollected?()
+            }
+        }
+    }
+
+    // MARK: - Animals
+
+    /// Places animals between the coin groups; they walk back and forth across the road.
+    private func makeAnimals() -> Entity {
+        let root = Entity()
+        root.name = "animals"
+        let kinds = AnimalKind.kinds(for: track.theme)
+        var distanceAlong: Float = 90
+        var count = 0
+        while distanceAlong < geometry.length - 40 {
+            let kind = kinds[count % kinds.count]
+            let index = geometry.distances.lastIndex(where: { $0 <= distanceAlong }) ?? 0
+            let model = AnimalFactory.build(kind)
+            let animal = Animal(kind: kind, root: model.root, legs: model.legs, trackIndex: index)
+            root.addChild(model.root)
+            animals.append(animal)
+            distanceAlong += 180
+            count += 1
+        }
+        return root
+    }
+
+    private func respawnAnimals() {
+        for animal in animals {
+            let edge = geometry.halfWidth + 3
+            animal.lateral = animalRandom.float(-edge...edge)
+            animal.direction = Bool.random(using: &animalRandom) ? 1 : -1
+            animal.state = .walking
+            animal.root.isEnabled = true
+        }
+    }
+
+    private func updateAnimals(dt: Float) {
+        let edge = geometry.halfWidth + 3
+        for animal in animals where animal.root.isEnabled {
+            var moving = true
+            switch animal.state {
+            case .walking:
+                animal.lateral += animal.direction * animal.kind.walkSpeed * dt
+                if abs(animal.lateral) > edge {
+                    // Reached the roadside: turn around and wait a little.
+                    animal.lateral = edge * (animal.lateral > 0 ? 1 : -1)
+                    animal.direction = -animal.direction
+                    animal.state = .pausing(remaining: animalRandom.float(0.8...3))
+                }
+                animal.legPhase += dt * animal.kind.walkSpeed * 6
+            case .pausing(let remaining):
+                moving = false
+                animal.state = remaining - dt <= 0 ? .walking : .pausing(remaining: remaining - dt)
+            case .fleeing:
+                animal.lateral += animal.direction * 7 * dt
+                animal.legPhase += dt * 30
+                if abs(animal.lateral) > geometry.halfWidth + 25 {
+                    animal.root.isEnabled = false
+                }
+            }
+
+            let normal = geometry.normal(at: animal.trackIndex)
+            let p = geometry.points[animal.trackIndex] + normal * animal.lateral
+            animal.root.position = [p.x, TrackFactory.roadHeight, p.y]
+            let facing = normal * animal.direction
+            animal.root.orientation = simd_quatf(angle: atan2(facing.x, facing.y), axis: [0, 1, 0])
+
+            // Diagonal leg pairs swing in opposite directions.
+            let swing = moving ? sin(animal.legPhase) * 0.45 : 0
+            for (i, leg) in animal.legs.enumerated() {
+                let sign: Float = (i == 0 || i == 3) ? 1 : -1
+                leg.orientation = simd_quatf(angle: swing * sign, axis: [1, 0, 0])
+            }
+        }
+    }
+
+    private func checkAnimalHits() {
+        for animal in animals where animal.isActive && animal.root.isEnabled {
+            let point = geometry.points[animal.trackIndex]
+            let normal = geometry.normal(at: animal.trackIndex)
+            let position = point + normal * animal.lateral
+            guard physics.collide(with: Obstacle(position: position, radius: animal.kind.radius)) else { continue }
+
+            physics.velocity *= 0.5
+            coinsCollected -= Self.animalPenalty
+            onAnimalHit?()
+            showsAnimalHit = true
+            hitWarningRemaining = 1.8
+
+            // The animal runs away from the car and leaves the road.
+            let carLateral = dot(physics.position - point, normal)
+            animal.direction = animal.lateral >= carLateral ? 1 : -1
+            animal.state = .fleeing
+        }
     }
 
     // MARK: - Visuals
@@ -247,6 +437,15 @@ final class RaceGame {
                 dust.components.set(emitter)
                 dustRate = rate
             }
+        }
+
+        // Spinning, gently bobbing coins.
+        coinSpin += dt * 3
+        let coinRotation = simd_quatf(angle: coinSpin, axis: [0, 1, 0])
+        let bob = 1.2 + sin(coinSpin * 0.8) * 0.15
+        for coin in coins where coin.entity.isEnabled {
+            coin.entity.orientation = coinRotation
+            coin.entity.position.y = bob
         }
 
         // Chase camera that follows smoothly behind the car.

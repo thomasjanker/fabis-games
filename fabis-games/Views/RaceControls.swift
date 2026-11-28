@@ -58,6 +58,111 @@ struct SteeringControls: View {
     }
 }
 
+/// A steering wheel on the touch screen: drag around it to steer, let go and it springs back.
+struct SteeringWheelControl: View {
+    let game: RaceGame
+
+    /// Wheel rotation in degrees; clockwise steers right.
+    @State private var rotation: Double = 0
+    @State private var lastAngle: Double?
+    private let maxRotation: Double = 120
+    private let size: CGFloat = 190
+
+    var body: some View {
+        SteeringWheelGraphic()
+            .rotationEffect(.degrees(rotation))
+            .frame(width: size, height: size)
+            .contentShape(.circle)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let dx = value.location.x - size / 2
+                        let dy = value.location.y - size / 2
+                        // Directly in the centre the angle jumps around, so ignore it there.
+                        guard dx * dx + dy * dy > 18 * 18 else { return }
+                        let angle = atan2(dy, dx) * 180 / .pi
+                        if let lastAngle {
+                            var delta = angle - lastAngle
+                            if delta > 180 { delta -= 360 } else if delta < -180 { delta += 360 }
+                            rotation = min(max(rotation + delta, -maxRotation), maxRotation)
+                        }
+                        lastAngle = angle
+                        game.input.analogSteering = Float(rotation / maxRotation)
+                    }
+                    .onEnded { _ in
+                        lastAngle = nil
+                        game.input.analogSteering = 0
+                        withAnimation(.spring(duration: 0.35)) { rotation = 0 }
+                    }
+            )
+            .accessibilityElement()
+            .accessibilityLabel("Lenkrad")
+            .accessibilityValue(rotation == 0 ? "Gerade" : rotation > 0 ? "Rechts" : "Links")
+    }
+}
+
+/// A three-spoke rally steering wheel with a red top marker.
+private struct SteeringWheelGraphic: View {
+    var body: some View {
+        GeometryReader { proxy in
+            let size = min(proxy.size.width, proxy.size.height)
+            let rim = size * 0.12
+            ZStack {
+                Circle()
+                    .fill(.black.opacity(0.25))
+
+                // Spokes: left, right and bottom.
+                ForEach([90.0, 270.0, 180.0], id: \.self) { angle in
+                    Capsule()
+                        .fill(LinearGradient(colors: [Color(white: 0.45), Color(white: 0.2)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: size * 0.13, height: size * 0.42)
+                        .offset(y: -size * 0.2)
+                        .rotationEffect(.degrees(angle))
+                }
+
+                // Rim with a little grip texture.
+                Circle()
+                    .strokeBorder(
+                        AngularGradient(colors: [Color(white: 0.25), Color(white: 0.1), Color(white: 0.25), Color(white: 0.1), Color(white: 0.25)],
+                                        center: .center),
+                        lineWidth: rim
+                    )
+                Circle()
+                    .strokeBorder(.white.opacity(0.25), lineWidth: 1.5)
+                    .padding(rim * 0.15)
+
+                // Red 12 o'clock marker, typical for rally wheels.
+                Capsule()
+                    .fill(.red)
+                    .frame(width: size * 0.06, height: rim * 1.05)
+                    .offset(y: -size / 2 + rim / 2)
+
+                // Hub.
+                Circle()
+                    .fill(RadialGradient(colors: [Color(white: 0.4), Color(white: 0.12)], center: .topLeading, startRadius: 0, endRadius: size * 0.25))
+                    .frame(width: size * 0.32)
+                Image(systemName: "flag.checkered")
+                    .font(.system(size: size * 0.11, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            .frame(width: size, height: size)
+        }
+    }
+}
+
+/// Shown instead of steering controls when steering by tilting the device.
+struct TiltHint: View {
+    var body: some View {
+        Label("Gerät neigen zum Lenken", systemImage: "iphone.landscape")
+            .font(.headline)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.black.opacity(0.45), in: .capsule)
+            .padding(.bottom, 8)
+    }
+}
+
 struct PedalControls: View {
     let game: RaceGame
 

@@ -7,9 +7,12 @@ import SwiftUI
 
 /// Start screen: choose a car and a track.
 struct MenuView: View {
+    let progress: PlayerProgress
     @Binding var selectedCar: CarSpec
     @Binding var selectedTrack: TrackSpec
     let onStart: () -> Void
+
+    @AppStorage(SteeringMode.storageKey) private var steeringMode: SteeringMode = .buttons
 
     var body: some View {
         ZStack {
@@ -42,6 +45,14 @@ struct MenuView: View {
 
             ZStack {
                 CarPreviewView(car: selectedCar)
+                if !progress.isUnlocked(selectedCar) {
+                    VStack {
+                        LockedBadge(price: selectedCar.price)
+                            .font(.title3.bold())
+                            .padding(.top, 16)
+                        Spacer()
+                    }
+                }
                 HStack {
                     arrowButton("chevron.left", label: "Vorheriges Auto") { switchCar(by: -1) }
                     Spacer()
@@ -95,21 +106,76 @@ struct MenuView: View {
 
     private var trackSelection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Strecke")
-                .font(.title2.bold())
-                .foregroundStyle(.white)
+            HStack {
+                Text("Strecke")
+                    .font(.title2.bold())
+                Spacer()
+                CoinLabel(amount: progress.coins)
+                    .font(.title3.bold())
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(.black.opacity(0.35), in: .capsule)
+            }
+            .foregroundStyle(.white)
 
             ForEach(TrackSpec.all) { track in
                 Button {
                     selectedTrack = track
                 } label: {
-                    TrackCard(track: track, isSelected: track == selectedTrack)
+                    TrackCard(track: track, isSelected: track == selectedTrack, isLocked: !progress.isUnlocked(track))
                 }
                 .buttonStyle(.plain)
             }
 
             Spacer(minLength: 0)
 
+            steeringPicker
+            actionButton
+        }
+    }
+
+    /// Lets the player choose between arrows, steering wheel and tilting.
+    private var steeringPicker: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Lenkung")
+                .font(.headline)
+                .foregroundStyle(.white)
+            HStack(spacing: 8) {
+                ForEach(SteeringMode.allCases) { mode in
+                    let isSelected = mode == steeringMode
+                    Button {
+                        steeringMode = mode
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: mode.systemImage)
+                                .font(.title3)
+                            Text(mode.title)
+                                .font(.caption.bold())
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .foregroundStyle(isSelected ? .black : .white)
+                        .background(isSelected ? AnyShapeStyle(.yellow) : AnyShapeStyle(.white.opacity(0.12)), in: .rect(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    /// Starts the race, or offers to buy the selected car or track first.
+    @ViewBuilder
+    private var actionButton: some View {
+        if !progress.isUnlocked(selectedCar) {
+            purchaseButton(title: "Auto kaufen", price: selectedCar.price) {
+                progress.buy(selectedCar)
+            }
+        } else if !progress.isUnlocked(selectedTrack) {
+            purchaseButton(title: "Strecke kaufen", price: selectedTrack.price) {
+                progress.buy(selectedTrack)
+            }
+        } else {
             Button(action: onStart) {
                 Label("Los geht's!", systemImage: "flag.checkered")
                     .font(.title2.bold())
@@ -123,6 +189,51 @@ struct MenuView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private func purchaseButton(title: String, price: Int, buy: @escaping () -> Void) -> some View {
+        let canAfford = progress.coins >= price
+        return Button(action: buy) {
+            VStack(spacing: 2) {
+                HStack(spacing: 10) {
+                    Text(title)
+                    CoinLabel(amount: price)
+                }
+                .font(.title2.bold())
+                if !canAfford {
+                    Text("Noch \(price - progress.coins) Münzen sammeln")
+                        .font(.caption.bold())
+                        .foregroundStyle(.white.opacity(0.8))
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, canAfford ? 16 : 9)
+            .background(
+                canAfford
+                    ? AnyShapeStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .leading, endPoint: .trailing))
+                    : AnyShapeStyle(.white.opacity(0.15)),
+                in: .rect(cornerRadius: 18)
+            )
+            .foregroundStyle(.white)
+        }
+        .buttonStyle(.plain)
+        .disabled(!canAfford)
+    }
+}
+
+/// Lock symbol with the price of something that still has to be bought.
+private struct LockedBadge: View {
+    let price: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "lock.fill")
+            CoinLabel(amount: price)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(.black.opacity(0.55), in: .capsule)
     }
 }
 
@@ -153,6 +264,7 @@ private struct StatBar: View {
 private struct TrackCard: View {
     let track: TrackSpec
     let isSelected: Bool
+    let isLocked: Bool
 
     var body: some View {
         HStack(spacing: 14) {
@@ -167,9 +279,14 @@ private struct TrackCard: View {
                 Text(track.tagline)
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.8))
-                Text("\(track.laps) Runden")
-                    .font(.caption2.bold())
-                    .foregroundStyle(.white.opacity(0.7))
+                if isLocked {
+                    LockedBadge(price: track.price)
+                        .font(.caption.bold())
+                } else {
+                    Text("\(track.laps) Runden")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.white.opacity(0.7))
+                }
             }
             Spacer(minLength: 0)
         }
@@ -193,5 +310,5 @@ private struct TrackCard: View {
 }
 
 #Preview(traits: .landscapeLeft) {
-    MenuView(selectedCar: .constant(CarSpec.all[0]), selectedTrack: .constant(TrackSpec.all[0])) {}
+    MenuView(progress: PlayerProgress(), selectedCar: .constant(CarSpec.all[0]), selectedTrack: .constant(TrackSpec.all[0])) {}
 }

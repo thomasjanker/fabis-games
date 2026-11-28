@@ -32,6 +32,8 @@ struct CarSpec: Identifiable, Hashable {
     let steering: Float
     /// How well the car copes with driving next to the track (0…1).
     let offroad: Float
+    /// Price in coins; 0 means the car is available from the start.
+    let price: Int
 
     var topSpeed: Float { topSpeedKmh / 3.6 }
 
@@ -54,7 +56,8 @@ struct CarSpec: Identifiable, Hashable {
             acceleration: 9.5,
             grip: 5.0,
             steering: 1.9,
-            offroad: 0.6
+            offroad: 0.6,
+            price: 0
         ),
         CarSpec(
             id: "sandsturm",
@@ -68,7 +71,8 @@ struct CarSpec: Identifiable, Hashable {
             acceleration: 8.0,
             grip: 6.0,
             steering: 1.6,
-            offroad: 0.95
+            offroad: 0.95,
+            price: 250
         ),
         CarSpec(
             id: "polar",
@@ -82,7 +86,8 @@ struct CarSpec: Identifiable, Hashable {
             acceleration: 10.5,
             grip: 4.0,
             steering: 1.8,
-            offroad: 0.3
+            offroad: 0.3,
+            price: 500
         ),
     ]
 }

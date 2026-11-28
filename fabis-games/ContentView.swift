@@ -18,16 +18,17 @@ struct ContentView: View {
     @State private var selectedCar = CarSpec.all[0]
     @State private var selectedTrack = TrackSpec.all[0]
     @State private var race: RaceSetup?
+    @State private var progress = PlayerProgress()
 
     var body: some View {
         Group {
             if let race {
-                RaceView(car: race.car, track: race.track) {
+                RaceView(car: race.car, track: race.track, progress: progress) {
                     self.race = nil
                 }
                 .id(race.id)
             } else {
-                MenuView(selectedCar: $selectedCar, selectedTrack: $selectedTrack) {
+                MenuView(progress: progress, selectedCar: $selectedCar, selectedTrack: $selectedTrack) {
                     race = RaceSetup(car: selectedCar, track: selectedTrack)
                 }
             }

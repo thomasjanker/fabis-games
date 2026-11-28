@@ -24,6 +24,8 @@ struct TrackSpec: Identifiable, Hashable {
     let laps: Int
     /// Grip multiplier of the road surface (1 = dry gravel, lower = slippery).
     let roadGrip: Float
+    /// Price in coins; 0 means the track is available from the start.
+    let price: Int
 
     static let all: [TrackSpec] = [
         TrackSpec(
@@ -38,7 +40,8 @@ struct TrackSpec: Identifiable, Hashable {
             ],
             roadWidth: 11,
             laps: 3,
-            roadGrip: 1.0
+            roadGrip: 1.0,
+            price: 0
         ),
         TrackSpec(
             id: "wueste",
@@ -52,7 +55,8 @@ struct TrackSpec: Identifiable, Hashable {
             ],
             roadWidth: 13,
             laps: 3,
-            roadGrip: 0.9
+            roadGrip: 0.9,
+            price: 200
         ),
         TrackSpec(
             id: "schnee",
@@ -66,7 +70,8 @@ struct TrackSpec: Identifiable, Hashable {
             ],
             roadWidth: 11,
             laps: 3,
-            roadGrip: 0.6
+            roadGrip: 0.6,
+            price: 400
         ),
     ]
 }
