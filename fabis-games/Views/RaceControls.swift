@@ -145,14 +145,15 @@ struct Speedometer: View {
 
                 VStack(spacing: -2) {
                     Text("\(speed)")
-                        .font(.system(size: size * 0.2, weight: .bold, design: .rounded))
+                        .font(.system(size: size * 0.16, weight: .bold, design: .rounded))
                         .monospacedDigit()
                     Text("km/h")
-                        .font(.system(size: size * 0.08, weight: .semibold))
+                        .font(.system(size: size * 0.07, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.7))
                 }
                 .foregroundStyle(.white)
-                .offset(y: size * 0.27)
+                // Sits in the open gap at the bottom of the scale, below the "0" and "200" labels.
+                .offset(y: size * 0.33)
             }
             .frame(width: size, height: size)
             .animation(.linear(duration: 0.1), value: speed)
