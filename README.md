@@ -1,9 +1,9 @@
 <img src="docs/images/icon.png" width="128" align="right" alt="App-Icon">
 
-# Fabis Spiele 🏁✈️🤺
+# Fabis Spiele 🏁✈️🤺🏂
 
 Eine Spielesammlung für iPhone und iPad, gebaut mit **SwiftUI** und **RealityKit**.
-Auf dem Startbildschirm wählst du das Spiel – **Rallye**, **Stuntflug** oder **Fechten**.
+Auf dem Startbildschirm wählst du das Spiel – **Rallye**, **Stuntflug**, **Fechten** oder **Snowboard**.
 Die Münzen aus allen Spielen landen in einer gemeinsamen Spardose. Damit kaufst du neue Autos, Strecken, Flugzeuge und Parcours – und Extras wie den **Sprung** fürs Auto oder **Düsen** fürs Flugzeug.
 
 ![Startbildschirm mit Spieleauswahl](docs/images/hub.jpg)
@@ -132,6 +132,24 @@ Ein Duell gegen den Computer auf einer runden Plattform hoch über einem See. We
 
 ---
 
+## 🏂 Snowboard
+
+Rase einen verschneiten Berg hinunter und spring über die Rampen – jede Rampe bringt Münzen!
+
+![Sprung über eine Rampe](docs/images/snowboard-sprung.jpg)
+
+### So geht's
+
+- Du fährst automatisch bergab und wirst immer schneller. Lenke mit den **Pfeilen** oder durch **Neigen** (im Menü wählbar).
+- Auf der Piste liegen **14 Rampen** mit orangen Fähnchen, mal links, mal rechts, mal in der Mitte. Fahr drüber und du fliegst in hohem Bogen durch die Luft.
+- Jede gesprungene Rampe bringt **+10 Münzen** – bei besonders weiten Sprüngen gibt's ein „Mega-Sprung!“.
+- Mit dem Knopf **SPRUNG** machst du kleine Hüpfer zwischendurch (ohne Münzen, nur zum Spaß).
+- Unten wartet der Zielbogen mit der Auswertung: Rampen, Münzen und Zeit.
+
+![Fahrt durchs verschneite Tal](docs/images/snowboard-fahrt.jpg)
+
+---
+
 ## Technik
 
 Alle 3D-Modelle und Texturen werden beim Start per Code erzeugt – das Projekt enthält außer dem App-Icon keine Bild- oder Modelldateien.
@@ -143,6 +161,7 @@ Alle 3D-Modelle und Texturen werden beim Start per Code erzeugt – das Projekt 
 | `Flight/` | Stuntflug: Flugzeuge, Parcours und Stunts (`FlightSpecs`), Flugphysik mit Flughilfe (`FlightGame`), Münzen, Ringe, Hindernisse und Landschaft, Menü und Anzeigen |
 | `Rendering/` | Aufbau von Autos, Landschaft, Straße und Bäumen; prozedurale Texturen und Himmel |
 | `Fencing/` | Fechten: Spiellogik mit Computer-Gegner (`FencingGame`), Fechter-Modelle (`FencerFactory`), Arena, Menü und Anzeigen |
+| `Snowboard/` | Snowboard: Piste mit Rampen und Sprungphysik (`SnowboardGame`), Snowboarder-Modell, Menü und Anzeigen |
 | `Views/` | Startbildschirm (`GameHubView`), Rallye-Menü und Rennansicht, gemeinsame Menü-Bausteine |
 
 ## Voraussetzungen

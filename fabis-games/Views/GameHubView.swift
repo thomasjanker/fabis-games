@@ -10,6 +10,7 @@ enum GameKind: String, CaseIterable, Identifiable {
     case rally
     case flight
     case fencing
+    case snowboard
 
     var id: String { rawValue }
 
@@ -18,6 +19,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .rally: "Rallye"
         case .flight: "Stuntflug"
         case .fencing: "Fechten"
+        case .snowboard: "Snowboard"
         }
     }
 
@@ -26,6 +28,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .rally: "3 Autos · 3 Strecken"
         case .flight: "3 Flugzeuge · 3 Parcours"
         case .fencing: "Sieg: +100 Münzen"
+        case .snowboard: "+10 Münzen pro Rampe"
         }
     }
 
@@ -34,6 +37,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .rally: "Drifte über Schotter, Sand und Schnee"
         case .flight: "Sammle Münzen und zeig deine Stunts"
         case .fencing: "Schubs den Gegner von der Plattform"
+        case .snowboard: "Rase den Berg hinunter und spring über Rampen"
         }
     }
 
@@ -42,6 +46,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .rally: "car.side.fill"
         case .flight: "airplane"
         case .fencing: "figure.fencing"
+        case .snowboard: "figure.snowboarding"
         }
     }
 
@@ -50,6 +55,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .rally: [Color(red: 0.95, green: 0.45, blue: 0.1), Color(red: 0.75, green: 0.1, blue: 0.1)]
         case .flight: [Color(red: 0.2, green: 0.6, blue: 0.95), Color(red: 0.15, green: 0.2, blue: 0.7)]
         case .fencing: [Color(red: 0.6, green: 0.2, blue: 0.75), Color(red: 0.3, green: 0.1, blue: 0.45)]
+        case .snowboard: [Color(red: 0.3, green: 0.75, blue: 0.85), Color(red: 0.1, green: 0.4, blue: 0.6)]
         }
     }
 }
@@ -80,14 +86,20 @@ struct GameHubView: View {
                     WalletBadge(coins: progress.coins, isCompact: isCompact)
                 }
 
-                HStack(spacing: isCompact ? 14 : 24) {
-                    ForEach(GameKind.allCases) { game in
-                        Button {
-                            onSelect(game)
-                        } label: {
-                            GameCard(game: game, isCompact: isCompact)
+                // Two columns: with four games this gives a 2 × 2 grid.
+                let spacing: CGFloat = isCompact ? 12 : 22
+                Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
+                    ForEach(Array(stride(from: 0, to: GameKind.allCases.count, by: 2)), id: \.self) { start in
+                        GridRow {
+                            ForEach(GameKind.allCases[start..<min(start + 2, GameKind.allCases.count)]) { game in
+                                Button {
+                                    onSelect(game)
+                                } label: {
+                                    GameCard(game: game, isCompact: isCompact)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
-                        .buttonStyle(.plain)
                     }
                 }
 
@@ -105,30 +117,32 @@ private struct GameCard: View {
     let isCompact: Bool
 
     var body: some View {
-        VStack(spacing: isCompact ? 6 : 14) {
-            Spacer(minLength: 0)
+        HStack(spacing: isCompact ? 12 : 22) {
             Image(systemName: game.systemImage)
-                .font(.system(size: isCompact ? 56 : 100, weight: .bold))
+                .font(.system(size: isCompact ? 44 : 80, weight: .bold))
+                .frame(width: isCompact ? 64 : 120)
                 .shadow(color: .black.opacity(0.3), radius: 8, y: 6)
-            Text(game.title)
-                .font(.system(size: isCompact ? 24 : 36, weight: .black, design: .rounded))
-            Text(game.description)
-                .font(isCompact ? .caption : .headline)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.white.opacity(0.9))
-            Text(game.subtitle)
-                .font(.caption.bold())
-                .padding(.horizontal, 12)
-                .padding(.vertical, 5)
-                .background(.black.opacity(0.25), in: .capsule)
+            VStack(alignment: .leading, spacing: isCompact ? 3 : 8) {
+                Text(game.title)
+                    .font(.system(size: isCompact ? 22 : 34, weight: .black, design: .rounded))
+                Text(game.description)
+                    .font(isCompact ? .caption : .headline)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(game.subtitle)
+                    .font(.caption.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.black.opacity(0.25), in: .capsule)
+            }
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
-        .padding()
+        .padding(isCompact ? 12 : 22)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(LinearGradient(colors: game.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: .rect(cornerRadius: isCompact ? 22 : 32))
-        .overlay(RoundedRectangle(cornerRadius: isCompact ? 22 : 32).strokeBorder(.white.opacity(0.35), lineWidth: 2))
+                    in: .rect(cornerRadius: isCompact ? 20 : 30))
+        .overlay(RoundedRectangle(cornerRadius: isCompact ? 20 : 30).strokeBorder(.white.opacity(0.35), lineWidth: 2))
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)

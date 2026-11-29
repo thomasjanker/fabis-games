@@ -34,6 +34,7 @@ struct ContentView: View {
     @State private var selectedCourse = FlightCourseSpec.all[0]
     @State private var flight: FlightSetup?
     @State private var duel: UUID?
+    @State private var snowboardRun: UUID?
 
     var body: some View {
         Group {
@@ -47,6 +48,11 @@ struct ContentView: View {
                     self.flight = nil
                 }
                 .id(flight.id)
+            } else if let snowboardRun {
+                SnowboardView(progress: progress) {
+                    self.snowboardRun = nil
+                }
+                .id(snowboardRun)
             } else if let duel {
                 FencingView(withHelp: UserDefaults.standard.string(forKey: FencingHelp.storageKey) != FencingHelp.off.rawValue,
                             progress: progress) {
@@ -70,6 +76,12 @@ struct ContentView: View {
                 case .fencing:
                     FencingMenuView(progress: progress) {
                         duel = UUID()
+                    } onBack: {
+                        game = nil
+                    }
+                case .snowboard:
+                    SnowboardMenuView(progress: progress) {
+                        snowboardRun = UUID()
                     } onBack: {
                         game = nil
                     }
