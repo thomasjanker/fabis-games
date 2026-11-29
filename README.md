@@ -1,9 +1,9 @@
 <img src="docs/images/icon.png" width="128" align="right" alt="App-Icon">
 
-# Fabis Spiele 🏁✈️
+# Fabis Spiele 🏁✈️🤺
 
 Eine Spielesammlung für iPhone und iPad, gebaut mit **SwiftUI** und **RealityKit**.
-Auf dem Startbildschirm wählst du das Spiel – **Rallye** oder **Stuntflug**.
+Auf dem Startbildschirm wählst du das Spiel – **Rallye**, **Stuntflug** oder **Fechten**.
 Die Münzen aus allen Spielen landen in einer gemeinsamen Spardose. Damit kaufst du neue Autos, Strecken, Flugzeuge und Parcours – und Extras wie den **Sprung** fürs Auto oder **Düsen** fürs Flugzeug.
 
 ![Startbildschirm mit Spieleauswahl](docs/images/hub.jpg)
@@ -110,6 +110,28 @@ Fliege einen Parcours hoch über der Landschaft, sammle Münzen, weiche Hinderni
 
 ---
 
+## 🤺 Fechten
+
+Ein Duell gegen den Computer auf einer runden Plattform hoch über einem See. Wer von der Plattform fällt, hat verloren!
+
+![Fechtkampf auf der Plattform](docs/images/fechten-kampf.jpg)
+
+### So geht's
+
+| Knopf | Was passiert |
+| --- | --- |
+| **Pfeile** (links unten) | Zum Gegner hin, von ihm weg oder seitlich um ihn herum gehen – du schaust immer zum Gegner |
+| **ANGRIFF** | Ausfallschritt mit dem Degen – ein Treffer stößt den Gegner kräftig zurück |
+| **BLOCKEN** (gedrückt halten) | Wehrt Angriffe ab, der Angreifer taumelt kurz |
+
+- Der **Computer-Gegner** holt vor jedem Angriff sichtbar mit dem Degen aus, blockt oft und kontert nach einem gelungenen Block sofort. Er versucht, dich zum roten Rand zu drängen – nur angreifen reicht also nicht!
+- Mit der **Hilfe** (im Menü an- und ausschaltbar) läufst du nicht aus Versehen über den Rand, und „Jetzt blocken!“ zeigt dir, wann der Gegner angreift.
+- **Sieg: +100 Münzen.** Wer verliert, verliert keine Münzen.
+
+![Fecht-Menü mit Regeln und Hilfe](docs/images/fechten-menu.jpg)
+
+---
+
 ## Technik
 
 Alle 3D-Modelle und Texturen werden beim Start per Code erzeugt – das Projekt enthält außer dem App-Icon keine Bild- oder Modelldateien.
@@ -120,6 +142,7 @@ Alle 3D-Modelle und Texturen werden beim Start per Code erzeugt – das Projekt 
 | `Game/` | Rallye: Spiellogik (`RaceGame`), Fahrphysik, Streckenverlauf, Tiere, Lenkmodi und Neigungssensor (`Steering`) |
 | `Flight/` | Stuntflug: Flugzeuge, Parcours und Stunts (`FlightSpecs`), Flugphysik mit Flughilfe (`FlightGame`), Münzen, Ringe, Hindernisse und Landschaft, Menü und Anzeigen |
 | `Rendering/` | Aufbau von Autos, Landschaft, Straße und Bäumen; prozedurale Texturen und Himmel |
+| `Fencing/` | Fechten: Spiellogik mit Computer-Gegner (`FencingGame`), Fechter-Modelle (`FencerFactory`), Arena, Menü und Anzeigen |
 | `Views/` | Startbildschirm (`GameHubView`), Rallye-Menü und Rennansicht, gemeinsame Menü-Bausteine |
 
 ## Voraussetzungen

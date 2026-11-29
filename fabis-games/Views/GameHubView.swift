@@ -9,6 +9,7 @@ import SwiftUI
 enum GameKind: String, CaseIterable, Identifiable {
     case rally
     case flight
+    case fencing
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         switch self {
         case .rally: "Rallye"
         case .flight: "Stuntflug"
+        case .fencing: "Fechten"
         }
     }
 
@@ -23,6 +25,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         switch self {
         case .rally: "3 Autos · 3 Strecken"
         case .flight: "3 Flugzeuge · 3 Parcours"
+        case .fencing: "Sieg: +100 Münzen"
         }
     }
 
@@ -30,6 +33,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         switch self {
         case .rally: "Drifte über Schotter, Sand und Schnee"
         case .flight: "Sammle Münzen und zeig deine Stunts"
+        case .fencing: "Schubs den Gegner von der Plattform"
         }
     }
 
@@ -37,6 +41,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         switch self {
         case .rally: "car.side.fill"
         case .flight: "airplane"
+        case .fencing: "figure.fencing"
         }
     }
 
@@ -44,6 +49,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         switch self {
         case .rally: [Color(red: 0.95, green: 0.45, blue: 0.1), Color(red: 0.75, green: 0.1, blue: 0.1)]
         case .flight: [Color(red: 0.2, green: 0.6, blue: 0.95), Color(red: 0.15, green: 0.2, blue: 0.7)]
+        case .fencing: [Color(red: 0.6, green: 0.2, blue: 0.75), Color(red: 0.3, green: 0.1, blue: 0.45)]
         }
     }
 }
@@ -102,12 +108,12 @@ private struct GameCard: View {
         VStack(spacing: isCompact ? 6 : 14) {
             Spacer(minLength: 0)
             Image(systemName: game.systemImage)
-                .font(.system(size: isCompact ? 70 : 120, weight: .bold))
+                .font(.system(size: isCompact ? 56 : 100, weight: .bold))
                 .shadow(color: .black.opacity(0.3), radius: 8, y: 6)
             Text(game.title)
-                .font(.system(size: isCompact ? 28 : 40, weight: .black, design: .rounded))
+                .font(.system(size: isCompact ? 24 : 36, weight: .black, design: .rounded))
             Text(game.description)
-                .font(isCompact ? .subheadline : .title3)
+                .font(isCompact ? .caption : .headline)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.white.opacity(0.9))
             Text(game.subtitle)
