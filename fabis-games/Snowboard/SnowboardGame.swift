@@ -77,6 +77,16 @@ final class SnowboardGame {
     }
 
     static let coinsPerRamp = 10
+    /// The rocket backpack can be bought once in the menu.
+    static let rocketItemID = "snowboard.rocket"
+    static let rocketPrice = 500
+    static let rocketDuration: Float = 2.5
+    static let rocketRecharge: Float = 6
+
+    let hasRocket: Bool
+    /// 0 … 1, how far the rocket has recharged.
+    private(set) var rocketCharge: Float = 1
+    private(set) var isRocketBurning = false
 
     private(set) var phase: Phase = .loading
     private(set) var rampsJumped = 0
@@ -118,13 +128,15 @@ final class SnowboardGame {
     @ObservationIgnored private var elapsed: Float = 0
     @ObservationIgnored private var cameraPosition: SIMD3<Float> = .zero
     @ObservationIgnored private var sprayRate: Float = -1
+    @ObservationIgnored private var rocketTime: Float = 0
+    @ObservationIgnored private var rawRocketCharge: Float = 1
 
     // MARK: - Setup
 
     func buildScene(in content: RealityViewCameraContent) async {
         content.add(await SnowboardScene.build(course: course))
 
-        let rig = SnowboarderFactory.build(withSpray: true)
+        let rig = SnowboarderFactory.build(withSpray: true, withRocket: hasRocket)
         content.add(rig.root)
         self.rig = rig
 
@@ -167,10 +179,40 @@ final class SnowboardGame {
         displayTime = 0
         banner = nil
         steering = 0
+        rocketCharge = 1
+        rawRocketCharge = 1
+        rocketTime = 0
+        isRocketBurning = false
         countdownRemaining = 3
         phase = .countdown(3)
         cameraPosition = desiredCameraPosition()
         updateVisuals(dt: 0)
+    }
+
+    init(hasRocket: Bool = false) {
+        self.hasRocket = hasRocket
+    }
+
+    /// Lights the rocket backpack: much faster for a moment, and in the air it carries you further.
+    func fireRocket() {
+        guard hasRocket, phase == .riding, !isRocketBurning, rawRocketCharge >= 1 else { return }
+        isRocketBurning = true
+        rocketTime = 0
+        rawRocketCharge = 0
+        rocketCharge = 0
+    }
+
+    private func updateRocket(dt: Float) {
+        if isRocketBurning {
+            rocketTime += dt
+            if speed < 32 { speed = min(speed + 10 * dt, 32) }
+            if isAirborne { verticalVelocity += 4.5 * dt }
+            if rocketTime >= Self.rocketDuration { isRocketBurning = false }
+        } else if rawRocketCharge < 1 {
+            rawRocketCharge = min(rawRocketCharge + dt / Self.rocketRecharge, 1)
+            // Publish in small steps only, so the HUD doesn't redraw every frame.
+            if rawRocketCharge >= 1 || rawRocketCharge - rocketCharge >= 0.02 { rocketCharge = rawRocketCharge }
+        }
     }
 
     /// A small hop without a ramp (no coins, just for fun).
@@ -231,6 +273,7 @@ final class SnowboardGame {
 
     private func ride(dt: Float) {
         let input = phase == .riding ? steering : 0
+        updateRocket(dt: dt)
 
         // Carving: turning changes the heading; without input the board slowly straightens.
         if !isAirborne {
@@ -322,6 +365,11 @@ final class SnowboardGame {
             arm.orientation = simd_quatf(angle: side * -raise, axis: [1, 0, 0])
         }
 
+        if let flame = rig.rocketFlame {
+            flame.isEnabled = isRocketBurning
+            if isRocketBurning { flame.scale = SIMD3(1, 0.8 + 0.4 * abs(sin(elapsed * 30)), 1) }
+        }
+
         if let spray = rig.spray, var emitter = spray.components[ParticleEmitterComponent.self] {
             let rate: Float = isAirborne ? 0 : min(speed * 8 + abs(steering) * 120, 300)
             if abs(rate - sprayRate) > 10 || (rate == 0 && sprayRate != 0) {
@@ -333,7 +381,7 @@ final class SnowboardGame {
 
         let desired = desiredCameraPosition()
         if dt > 0 {
-            cameraPosition = simd_mix(cameraPosition, desired, SIMD3(repeating: 1 - exp(-5 * dt)))
+            cameraPosition = simd_mix(cameraPosition, desired, SIMD3(repeating: 1 - exp(-8 * dt)))
         } else {
             cameraPosition = desired
         }

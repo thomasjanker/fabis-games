@@ -26,7 +26,7 @@ struct SnowboardView: View {
 
     init(progress: PlayerProgress, onExit: @escaping () -> Void) {
         self.onExit = onExit
-        let game = SnowboardGame()
+        let game = SnowboardGame(hasRocket: progress.isUnlocked(item: SnowboardGame.rocketItemID, price: SnowboardGame.rocketPrice))
         game.onCoins = { progress.addCoins($0) }
         _game = State(initialValue: game)
     }
@@ -117,6 +117,9 @@ private struct SnowboardHUD: View {
                         TiltHint()
                     }
                     Spacer()
+                    if game.hasRocket {
+                        RocketButton(game: game, scale: scale)
+                    }
                     Button {
                         game.hop()
                     } label: {
@@ -181,6 +184,43 @@ private struct SnowboardHUD: View {
             Text(title).font(.caption2.bold()).foregroundStyle(.white.opacity(0.7))
             Text(value).font(.title2.bold()).monospacedDigit()
         }
+    }
+}
+
+/// Fires the rocket backpack; the ring shows how far it has recharged.
+private struct RocketButton: View {
+    let game: SnowboardGame
+    var scale: CGFloat = 1
+
+    var body: some View {
+        let ready = game.rocketCharge >= 1 && !game.isRocketBurning
+        Button {
+            game.fireRocket()
+        } label: {
+            ZStack {
+                Circle().fill(game.isRocketBurning ? Color.orange : Color.red.opacity(ready ? 0.85 : 0.4))
+                Circle()
+                    .trim(from: 0, to: CGFloat(game.isRocketBurning ? 1 : game.rocketCharge))
+                    .stroke(.white, style: StrokeStyle(lineWidth: 5 * scale, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(4 * scale)
+                VStack(spacing: 4) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 34 * scale, weight: .heavy))
+                    Text("RAKETE")
+                        .font(.system(size: 14 * scale, weight: .black, design: .rounded))
+                }
+                .foregroundStyle(.white)
+            }
+            .frame(width: 110 * scale, height: 110 * scale)
+            .scaleEffect(game.isRocketBurning ? 1.08 : 1)
+            .animation(.spring(duration: 0.3), value: game.isRocketBurning)
+        }
+        .buttonStyle(.plain)
+        .disabled(!ready || game.phase != .riding)
+        .accessibilityLabel("Rakete")
+        .accessibilityValue(ready ? "Bereit" : "Lädt")
+        .padding(.trailing, 12 * scale)
     }
 }
 

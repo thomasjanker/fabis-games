@@ -17,8 +17,11 @@ final class SnowboarderRig {
     let arms: [Entity]
     /// Snow spray behind the board.
     let spray: Entity?
+    /// Flame of the bought rocket backpack, shown while the rocket burns.
+    let rocketFlame: Entity?
 
-    init(root: Entity, board: Entity, rider: Entity, arms: [Entity], spray: Entity?) {
+    init(root: Entity, board: Entity, rider: Entity, arms: [Entity], spray: Entity?, rocketFlame: Entity? = nil) {
+        self.rocketFlame = rocketFlame
         self.root = root
         self.board = board
         self.rider = rider
@@ -28,7 +31,7 @@ final class SnowboarderRig {
 }
 
 enum SnowboarderFactory {
-    static func build(withSpray: Bool = false) -> SnowboarderRig {
+    static func build(withSpray: Bool = false, withRocket: Bool = false) -> SnowboarderRig {
         let jacket = TrackFactory.colorMaterial([0.95, 0.35, 0.05], roughness: 0.6)
         let pants = TrackFactory.colorMaterial([0.1, 0.25, 0.55], roughness: 0.8)
         let dark = TrackFactory.colorMaterial([0.08, 0.08, 0.1], roughness: 0.5)
@@ -106,7 +109,51 @@ enum SnowboarderFactory {
             board.addChild(emitter)
             spray = emitter
         }
-        return SnowboarderRig(root: root, board: board, rider: rider, arms: arms, spray: spray)
+        let flame = withRocket ? addRocket(to: rider) : nil
+        return SnowboarderRig(root: root, board: board, rider: rider, arms: arms, spray: spray, rocketFlame: flame)
+    }
+
+    /// A red rocket strapped to the rider's back (the back is −X). Returns the hidden flame.
+    private static func addRocket(to rider: Entity) -> Entity {
+        var red = PhysicallyBasedMaterial()
+        red.baseColor = .init(tint: UIColor(red: 0.9, green: 0.1, blue: 0.08, alpha: 1))
+        red.roughness = .init(floatLiteral: 0.3)
+        red.clearcoat = .init(floatLiteral: 1)
+        let white = TrackFactory.colorMaterial([0.95, 0.95, 0.95], roughness: 0.4)
+        let metal = TrackFactory.colorMaterial([0.6, 0.62, 0.66], roughness: 0.2, metallic: 1)
+
+        let rocket = Entity()
+        rocket.position = [-0.27, 1.15, 0]
+        rocket.addChild(ModelEntity(mesh: .generateCylinder(height: 0.7, radius: 0.11), materials: [red]))
+        let tip = ModelEntity(mesh: .generateCone(height: 0.22, radius: 0.11), materials: [white])
+        tip.position = [0, 0.46, 0]
+        rocket.addChild(tip)
+        let nozzle = ModelEntity(mesh: .generateCylinder(height: 0.1, radius: 0.08), materials: [metal])
+        nozzle.position = [0, -0.4, 0]
+        rocket.addChild(nozzle)
+        for angle: Float in [0, .pi / 2, .pi, .pi * 1.5] {
+            let fin = ModelEntity(mesh: .generateBox(size: [0.02, 0.18, 0.12]), materials: [white])
+            fin.position = simd_quatf(angle: angle, axis: [0, 1, 0]).act([0, -0.28, 0.12])
+            fin.orientation = simd_quatf(angle: angle, axis: [0, 1, 0])
+            rocket.addChild(fin)
+        }
+        rocket.addChild(ModelEntity(mesh: .generateBox(size: [0.04, 0.05, 0.4]), materials: [metal]))
+
+        // Flame pointing down out of the nozzle.
+        var fire = PhysicallyBasedMaterial()
+        fire.baseColor = .init(tint: UIColor(red: 1, green: 0.6, blue: 0.1, alpha: 1))
+        fire.emissiveColor = .init(color: UIColor(red: 1, green: 0.5, blue: 0.05, alpha: 1))
+        fire.emissiveIntensity = 6
+        let flame = Entity()
+        flame.position = [0, -0.45, 0]
+        let cone = ModelEntity(mesh: .generateCone(height: 0.9, radius: 0.1), materials: [fire])
+        cone.orientation = simd_quatf(angle: .pi, axis: [1, 0, 0])
+        cone.position = [0, -0.45, 0]
+        flame.addChild(cone)
+        flame.isEnabled = false
+        rocket.addChild(flame)
+        rider.addChild(rocket)
+        return flame
     }
 
     private static func box(_ size: SIMD3<Float>, corner: Float, _ material: PhysicallyBasedMaterial, at position: SIMD3<Float>) -> ModelEntity {

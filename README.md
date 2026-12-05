@@ -1,9 +1,9 @@
 <img src="docs/images/icon.png" width="128" align="right" alt="App-Icon">
 
-# Fabis Spiele 🏁✈️🤺🏂
+# Fabis Spiele 🏁✈️🤺🏂🍕
 
 Eine Spielesammlung für iPhone und iPad, gebaut mit **SwiftUI** und **RealityKit**.
-Auf dem Startbildschirm wählst du das Spiel – **Rallye**, **Stuntflug**, **Fechten** oder **Snowboard**.
+Auf dem Startbildschirm wählst du das Spiel – **Rallye**, **Stuntflug**, **Fechten**, **Snowboard** oder **Pizzaladen**.
 Die Münzen aus allen Spielen landen in einer gemeinsamen Spardose. Damit kaufst du neue Autos, Strecken, Flugzeuge und Parcours – und Extras wie den **Sprung** fürs Auto oder **Düsen** fürs Flugzeug.
 
 ![Startbildschirm mit Spieleauswahl](docs/images/hub.jpg)
@@ -145,8 +145,45 @@ Rase einen verschneiten Berg hinunter und spring über die Rampen – jede Rampe
 - Jede gesprungene Rampe bringt **+10 Münzen** – bei besonders weiten Sprüngen gibt's ein „Mega-Sprung!“.
 - Mit dem Knopf **SPRUNG** machst du kleine Hüpfer zwischendurch (ohne Münzen, nur zum Spaß).
 - Unten wartet der Zielbogen mit der Auswertung: Rampen, Münzen und Zeit.
+- **Raketen-Rucksack 🚀** (500 Münzen, im Menü oben rechts): Mit dem Knopf **RAKETE** wirst du 2,5 Sekunden lang superschnell – und in der Luft fliegst du höher und weiter. Danach lädt die Rakete 6 Sekunden nach.
+
+![Mit dem Raketen-Rucksack durch die Luft](docs/images/snowboard-rakete.jpg)
 
 ![Fahrt durchs verschneite Tal](docs/images/snowboard-fahrt.jpg)
+
+---
+
+## 🍕 Pizzaladen
+
+Du bist der Pizzabäcker! Der Ofen backt die Pizzen von selbst – du läufst mit dem Joystick hin, nimmst eine Pizza und bringst sie zu den Kunden am Tresen.
+
+![Der Pizzaladen](docs/images/pizza-laden.jpg)
+
+### So geht's
+
+- **Ofen:** backt alle paar Sekunden eine Pizza, bis zu 3 liegen fertig auf der Ablage. Lauf hin, und du nimmst sie automatisch.
+- **Kunden:** kommen zur Tür herein und warten am Tresen. Über dem Kopf zeigen sie eine Pizza und einen Geduldsbalken (grün → rot). Wer zu lange wartet, geht – das kostet aber nichts.
+- **Ausliefern:** Lauf mit der Pizza zum Tresen, der Kunde nimmt sie: **+10 Münzen**.
+- **Schicht:** dauert 2 Minuten, danach gibt's den „Feierabend“ mit Auswertung.
+
+### Extras
+
+Im Menü kannst du deinen Laden ausbauen – jedes Extra wird einmal gekauft und bleibt für immer:
+
+| Extra | Preis | Wirkung |
+| --- | --- | --- |
+| ⛸️ Rollschuhe | 200 | Du flitzt viel schneller durch den Laden |
+| 🍕 Großes Tablett | 300 | 2 Pizzen auf einmal tragen |
+| 🎵 Musikbox | 350 | Kunden warten 50 % länger |
+| 🔥 Turbo-Ofen | 400 | Der Ofen backt fast doppelt so schnell |
+| 💡 Leuchtschild „OFFEN“ | 450 | Mehr Kunden kommen |
+| 🪙 Trinkgeld-Glas | 500 | 15 statt 10 Münzen pro Pizza |
+| ⏰ Längere Schicht | 550 | 3 statt 2 Minuten |
+| 🏠 Größerer Laden | 600 | Längerer Tresen mit 5 Plätzen, mehr Tische, mehr Gäste |
+| 🤵 Kellner | 800 | Bringt selbst Pizzen zu den Kunden |
+| 👩 Kellnerin | 1000 | Hilft zusätzlich beim Ausliefern |
+
+![Der voll ausgebaute Laden mit Kellner, Kellnerin, Musikbox und Leuchtschild](docs/images/pizza-extras.jpg)
 
 ---
 
@@ -162,6 +199,7 @@ Alle 3D-Modelle und Texturen werden beim Start per Code erzeugt – das Projekt 
 | `Rendering/` | Aufbau von Autos, Landschaft, Straße und Bäumen; prozedurale Texturen und Himmel |
 | `Fencing/` | Fechten: Spiellogik mit Computer-Gegner (`FencingGame`), Fechter-Modelle (`FencerFactory`), Arena, Menü und Anzeigen |
 | `Snowboard/` | Snowboard: Piste mit Rampen und Sprungphysik (`SnowboardGame`), Snowboarder-Modell, Menü und Anzeigen |
+| `Pizza/` | Pizzaladen: Spiellogik mit Kunden und Helfern (`PizzaGame`), Extras (`PizzaExtras`), Modelle, Menü und Anzeigen |
 | `Views/` | Startbildschirm (`GameHubView`), Rallye-Menü und Rennansicht, gemeinsame Menü-Bausteine |
 
 ## Voraussetzungen

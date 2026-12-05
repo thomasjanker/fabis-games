@@ -11,6 +11,7 @@ enum GameKind: String, CaseIterable, Identifiable {
     case flight
     case fencing
     case snowboard
+    case pizza
 
     var id: String { rawValue }
 
@@ -20,6 +21,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .flight: "Stuntflug"
         case .fencing: "Fechten"
         case .snowboard: "Snowboard"
+        case .pizza: "Pizzaladen"
         }
     }
 
@@ -29,6 +31,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .flight: "3 Flugzeuge · 3 Parcours"
         case .fencing: "Sieg: +100 Münzen"
         case .snowboard: "+10 Münzen pro Rampe"
+        case .pizza: "+10 Münzen pro Pizza"
         }
     }
 
@@ -38,6 +41,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .flight: "Sammle Münzen und zeig deine Stunts"
         case .fencing: "Schubs den Gegner von der Plattform"
         case .snowboard: "Rase den Berg hinunter und spring über Rampen"
+        case .pizza: "Bring die Pizzen vom Ofen zu den Kunden"
         }
     }
 
@@ -47,6 +51,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .flight: "airplane"
         case .fencing: "figure.fencing"
         case .snowboard: "figure.snowboarding"
+        case .pizza: "fork.knife"
         }
     }
 
@@ -56,6 +61,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .flight: [Color(red: 0.2, green: 0.6, blue: 0.95), Color(red: 0.15, green: 0.2, blue: 0.7)]
         case .fencing: [Color(red: 0.6, green: 0.2, blue: 0.75), Color(red: 0.3, green: 0.1, blue: 0.45)]
         case .snowboard: [Color(red: 0.3, green: 0.75, blue: 0.85), Color(red: 0.1, green: 0.4, blue: 0.6)]
+        case .pizza: [Color(red: 0.95, green: 0.7, blue: 0.15), Color(red: 0.8, green: 0.25, blue: 0.1)]
         }
     }
 }
@@ -86,16 +92,17 @@ struct GameHubView: View {
                     WalletBadge(coins: progress.coins, isCompact: isCompact)
                 }
 
-                // Two columns: with four games this gives a 2 × 2 grid.
+                // Up to four games in two columns, more in three columns.
                 let spacing: CGFloat = isCompact ? 12 : 22
+                let columns = GameKind.allCases.count > 4 ? 3 : 2
                 Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
-                    ForEach(Array(stride(from: 0, to: GameKind.allCases.count, by: 2)), id: \.self) { start in
+                    ForEach(Array(stride(from: 0, to: GameKind.allCases.count, by: columns)), id: \.self) { start in
                         GridRow {
-                            ForEach(GameKind.allCases[start..<min(start + 2, GameKind.allCases.count)]) { game in
+                            ForEach(GameKind.allCases[start..<min(start + columns, GameKind.allCases.count)]) { game in
                                 Button {
                                     onSelect(game)
                                 } label: {
-                                    GameCard(game: game, isCompact: isCompact)
+                                    GameCard(game: game, isCompact: isCompact, isNarrow: columns > 2)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -115,8 +122,50 @@ struct GameHubView: View {
 private struct GameCard: View {
     let game: GameKind
     let isCompact: Bool
+    /// In narrow cards the symbol sits above the text.
+    var isNarrow = false
 
     var body: some View {
+        Group {
+            if isNarrow {
+                VStack(spacing: isCompact ? 4 : 10) {
+                    Image(systemName: game.systemImage)
+                        .font(.system(size: isCompact ? 34 : 70, weight: .bold))
+                        .shadow(color: .black.opacity(0.3), radius: 8, y: 6)
+                    Text(game.title)
+                        .font(.system(size: isCompact ? 20 : 32, weight: .black, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(game.description)
+                        .font(isCompact ? .caption2 : .subheadline)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.white.opacity(0.9))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                    Text(game.subtitle)
+                        .font(.caption2.bold())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(.black.opacity(0.25), in: .capsule)
+                }
+                .padding(isCompact ? 8 : 18)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                wideContent
+            }
+        }
+        .foregroundStyle(.white)
+        .background(LinearGradient(colors: game.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: .rect(cornerRadius: isCompact ? 20 : 30))
+        .overlay(RoundedRectangle(cornerRadius: isCompact ? 20 : 30).strokeBorder(.white.opacity(0.35), lineWidth: 2))
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var wideContent: some View {
         HStack(spacing: isCompact ? 12 : 22) {
             Image(systemName: game.systemImage)
                 .font(.system(size: isCompact ? 44 : 80, weight: .bold))
@@ -137,15 +186,8 @@ private struct GameCard: View {
             }
             Spacer(minLength: 0)
         }
-        .foregroundStyle(.white)
         .padding(isCompact ? 12 : 22)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(LinearGradient(colors: game.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: .rect(cornerRadius: isCompact ? 20 : 30))
-        .overlay(RoundedRectangle(cornerRadius: isCompact ? 20 : 30).strokeBorder(.white.opacity(0.35), lineWidth: 2))
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 }
 

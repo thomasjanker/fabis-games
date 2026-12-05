@@ -35,6 +35,7 @@ struct ContentView: View {
     @State private var flight: FlightSetup?
     @State private var duel: UUID?
     @State private var snowboardRun: UUID?
+    @State private var pizzaShift: UUID?
 
     var body: some View {
         Group {
@@ -48,6 +49,11 @@ struct ContentView: View {
                     self.flight = nil
                 }
                 .id(flight.id)
+            } else if let pizzaShift {
+                PizzaView(progress: progress) {
+                    self.pizzaShift = nil
+                }
+                .id(pizzaShift)
             } else if let snowboardRun {
                 SnowboardView(progress: progress) {
                     self.snowboardRun = nil
@@ -82,6 +88,12 @@ struct ContentView: View {
                 case .snowboard:
                     SnowboardMenuView(progress: progress) {
                         snowboardRun = UUID()
+                    } onBack: {
+                        game = nil
+                    }
+                case .pizza:
+                    PizzaMenuView(progress: progress) {
+                        pizzaShift = UUID()
                     } onBack: {
                         game = nil
                     }

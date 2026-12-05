@@ -33,11 +33,13 @@ struct SnowboardMenuView: View {
                             .foregroundStyle(LinearGradient(colors: [.white, .cyan], startPoint: .leading, endPoint: .trailing))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
+                        Spacer(minLength: 8)
+                        rocketShop
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    TurntablePreview(modelID: "snowboarder", cameraPosition: [3.2, 2.0, 3.8], cameraTarget: [0, 0.8, 0]) {
-                        SnowboarderFactory.build().root
+                    TurntablePreview(modelID: hasRocket ? "snowboarder-rocket" : "snowboarder", cameraPosition: [3.2, 2.0, 3.8], cameraTarget: [0, 0.8, 0]) {
+                        SnowboarderFactory.build(withRocket: hasRocket).root
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.white.opacity(0.08), in: .rect(cornerRadius: isCompact ? 16 : 24))
@@ -59,6 +61,7 @@ struct SnowboardMenuView: View {
                             rule("arrow.up.right", "Über eine Rampe fahren = großer Sprung.")
                             rule("centsign.circle.fill", "Jede gesprungene Rampe: +\(SnowboardGame.coinsPerRamp) Münzen.")
                             rule("arrow.up.circle.fill", "SPRUNG macht kleine Hüpfer zwischendurch.")
+                            rule("flame.fill", "Mit dem Raketen-Rucksack (\(SnowboardGame.rocketPrice) Münzen) wirst du superschnell und springst weiter.")
                         }
                         .padding(.bottom, 4)
                     }
@@ -72,6 +75,43 @@ struct SnowboardMenuView: View {
                 .frame(width: isCompact ? 290 : 330)
             }
             .padding(isCompact ? 12 : 24)
+        }
+    }
+
+    private var hasRocket: Bool {
+        progress.isUnlocked(item: SnowboardGame.rocketItemID, price: SnowboardGame.rocketPrice)
+    }
+
+    /// One-time purchase of the rocket backpack.
+    @ViewBuilder
+    private var rocketShop: some View {
+        if hasRocket {
+            Label("Rakete", systemImage: "checkmark.circle.fill")
+                .font(isCompact ? .caption.bold() : .headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, isCompact ? 6 : 8)
+                .background(.green.opacity(0.6), in: .capsule)
+                .accessibilityLabel("Rakete gekauft")
+        } else {
+            let canAfford = progress.coins >= SnowboardGame.rocketPrice
+            Button {
+                progress.buy(item: SnowboardGame.rocketItemID, price: SnowboardGame.rocketPrice)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "flame.fill")
+                    Text(isCompact ? "Rakete" : "Rakete kaufen")
+                        .lineLimit(1)
+                    CoinLabel(amount: SnowboardGame.rocketPrice)
+                }
+                .font(isCompact ? .caption.bold() : .headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, isCompact ? 6 : 8)
+                .background(canAfford ? AnyShapeStyle(Color.red) : AnyShapeStyle(.white.opacity(0.15)), in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .disabled(!canAfford)
         }
     }
 
