@@ -15,6 +15,7 @@ enum PizzaExtra: String, CaseIterable, Identifiable {
     case tipJar
     case longerShift
     case waitress
+    case secondOven
 
     var id: String { rawValue }
 
@@ -33,6 +34,7 @@ enum PizzaExtra: String, CaseIterable, Identifiable {
         case .tipJar: "Trinkgeld-Glas"
         case .longerShift: "Längere Schicht"
         case .waitress: "Kellnerin"
+        case .secondOven: "Zweiter Ofen"
         }
     }
 
@@ -48,6 +50,7 @@ enum PizzaExtra: String, CaseIterable, Identifiable {
         case .tipJar: "Jede Pizza bringt 15 statt 10 Münzen."
         case .longerShift: "Die Schicht dauert 3 statt 2 Minuten."
         case .waitress: "Eine Kellnerin hilft zusätzlich beim Ausliefern."
+        case .secondOven: "Ein zweiter Ofen backt gleichzeitig mit – doppelt so viele Pizzen."
         }
     }
 
@@ -63,6 +66,7 @@ enum PizzaExtra: String, CaseIterable, Identifiable {
         case .tipJar: "centsign.circle.fill"
         case .longerShift: "clock.fill"
         case .waitress: "person.2.fill"
+        case .secondOven: "flame.circle.fill"
         }
     }
 
@@ -78,6 +82,7 @@ enum PizzaExtra: String, CaseIterable, Identifiable {
         case .tipJar: 500
         case .longerShift: 550
         case .waitress: 1000
+        case .secondOven: 700
         }
     }
 }

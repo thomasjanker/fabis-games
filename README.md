@@ -180,6 +180,7 @@ Im Menü kannst du deinen Laden ausbauen – jedes Extra wird einmal gekauft und
 | 🪙 Trinkgeld-Glas | 500 | 15 statt 10 Münzen pro Pizza |
 | ⏰ Längere Schicht | 550 | 3 statt 2 Minuten |
 | 🏠 Größerer Laden | 600 | Längerer Tresen mit 5 Plätzen, mehr Tische, mehr Gäste |
+| ♨️ Zweiter Ofen | 700 | Backt gleichzeitig mit – doppelt so viele Pizzen |
 | 🤵 Kellner | 800 | Bringt selbst Pizzen zu den Kunden |
 | 👩 Kellnerin | 1000 | Hilft zusätzlich beim Ausliefern |
 

@@ -146,10 +146,24 @@ final class PizzaGame {
 
     /// Index 0 is always the chef; index 1 the waiter when hired.
     @ObservationIgnored private var workers: [Worker] = []
-    @ObservationIgnored private var shelfPizzas: [Entity] = []
-    @ObservationIgnored private var ovenReady = 0
-    @ObservationIgnored private var bakeProgress: Float = 0
-    @ObservationIgnored private var bakeBar: ModelEntity?
+    /// An oven with its shelf of finished pizzas and a baking progress bar.
+    private struct Oven {
+        let position: SIMD3<Float>
+        /// Where you stand to take a pizza.
+        let pickup: SIMD2<Float>
+        var ready = 0
+        var progress: Float = 0
+        var shelf: [Entity] = []
+        var bar: ModelEntity?
+    }
+
+    @ObservationIgnored private var ovens: [Oven] = []
+    /// Finished pizzas on all shelves.
+    private var ovenReady: Int { ovens.reduce(0) { $0 + $1.ready } }
+    /// Tables, moved a little when the second oven needs the space.
+    private var tables: [SIMD2<Float>] {
+        extras.contains(.secondOven) ? layout.tables.map { $0 == [0.3, -0.8] ? [0.0, 0.7] : $0 } : layout.tables
+    }
     /// Bobs to the beat when bought.
     @ObservationIgnored private var musicBox: Entity?
     @ObservationIgnored private var customers: [Customer] = []
@@ -177,7 +191,7 @@ final class PizzaGame {
         if extras.contains(.waiter) {
             let waiter = PizzaModels.waiter()
             sceneRoot.addChild(waiter.root)
-            workers.append(Worker(rig: waiter, position: [0.8, -2.2], capacity: 1, speed: 2.4, home: [0.8, -2.2], name: "Kellner"))
+            workers.append(Worker(rig: waiter, position: [2.6, -1.2], capacity: 1, speed: 2.4, home: [2.6, -1.2], name: "Kellner"))
         }
         if extras.contains(.waitress) {
             let waitress = PizzaModels.waiter(female: true)
@@ -216,9 +230,10 @@ final class PizzaGame {
             workers[index].position = workers[index].home
             workers[index].facing = .pi
         }
-        ovenReady = 0
-        bakeProgress = 0
-        for pizza in shelfPizzas { pizza.isEnabled = false }
+        for index in ovens.indices {
+            ovens[index].ready = 0
+            ovens[index].progress = 0
+        }
         nextCustomerIn = 1.5
         pizzasServed = 0
         customersLost = 0
@@ -271,14 +286,30 @@ final class PizzaGame {
             let waiting = customers.filter { $0.state == .waiting }.map { layout.slotZ[$0.slot] }
             let z = waiting.min(by: { abs($0 - waiter.position.y) < abs($1 - waiter.position.y) }) ?? layout.counterCenterZ
             target = [layout.counterX - 1.1, z]
-        } else if ovenReady > 0 {
-            target = layout.ovenPickup + [0.6, 0.2]
+        } else if let oven = ovens.filter({ $0.ready > 0 }).min(by: { distance($0.pickup, waiter.position) < distance($1.pickup, waiter.position) }) {
+            target = oven.pickup + [0.6, 0.2]
         } else {
             target = waiter.home
         }
         let offset = target - waiter.position
         guard length(offset) > 0.25 else { return .zero }
-        let direction = normalize(offset)
+        var direction = normalize(offset)
+
+        // Walk around tables and other people instead of getting stuck on them.
+        var obstacles: [(center: SIMD2<Float>, radius: Float)] = tables.map { ($0, 1.45) }
+        obstacles += workers.filter { $0.position != waiter.position }.map { ($0.position, 0.7) }
+        let side = SIMD2<Float>(-direction.y, direction.x)
+        for obstacle in obstacles {
+            let toObstacle = obstacle.center - waiter.position
+            let distanceToObstacle = length(toObstacle)
+            let reach = obstacle.radius + 1.0
+            // Only obstacles ahead and closer than the target matter.
+            guard distanceToObstacle < reach, dot(toObstacle, direction) > 0,
+                  distanceToObstacle < length(offset) + obstacle.radius else { continue }
+            let away: Float = dot(toObstacle, side) > 0 ? -1 : 1
+            direction += side * away * (0.6 + 1.4 * (reach - distanceToObstacle) / reach)
+        }
+        direction = normalize(direction)
         // Joystick convention: y is "up on the screen" = −Z.
         return [direction.x, -direction.y]
     }
@@ -298,8 +329,11 @@ final class PizzaGame {
         // Walls, oven and tables block the way.
         worker.position.x = min(max(worker.position.x, layout.minX), layout.maxX)
         worker.position.y = min(max(worker.position.y, layout.minZ), layout.maxZ)
-        worker.position = pushedOutOfBox(worker.position, minX: -5.4, maxX: -2.2, minZ: -4.6, maxZ: -2.25)
-        for table in layout.tables {
+        for oven in ovens {
+            worker.position = pushedOutOfBox(worker.position, minX: oven.position.x - 1.6, maxX: oven.position.x + 1.6,
+                                             minZ: -4.6, maxZ: oven.position.z + 1.25)
+        }
+        for table in tables {
             let offset = worker.position - table
             let minimum: Float = 1.45
             if length(offset) < minimum, length(offset) > 0.001 {
@@ -331,19 +365,20 @@ final class PizzaGame {
 
     /// The oven bakes one pizza after another while there's room on the shelf.
     private func bake(dt: Float) {
-        guard ovenReady < Self.ovenSlots else { return }
-        bakeProgress += dt / bakeTime
-        if bakeProgress >= 1 {
-            bakeProgress = 0
-            ovenReady += 1
+        for index in ovens.indices where ovens[index].ready < Self.ovenSlots {
+            ovens[index].progress += dt / bakeTime
+            if ovens[index].progress >= 1 {
+                ovens[index].progress = 0
+                ovens[index].ready += 1
+            }
         }
     }
 
     private func handleZones(for index: Int) {
-        // Pick up pizzas at the oven, as many as fit in the hands.
-        while workers[index].carried.count < workers[index].capacity, ovenReady > 0,
-              distance(workers[index].position, layout.ovenPickup) < 1.3 {
-            ovenReady -= 1
+        // Pick up pizzas at an oven, as many as fit in the hands.
+        while workers[index].carried.count < workers[index].capacity,
+              let oven = ovens.indices.first(where: { ovens[$0].ready > 0 && distance(workers[index].position, ovens[$0].pickup) < 1.3 }) {
+            ovens[oven].ready -= 1
             let pizza = PizzaModels.pizza()
             pizza.position = [0, Float(workers[index].carried.count) * 0.09, 0]
             workers[index].rig.hands.addChild(pizza)
@@ -484,15 +519,18 @@ final class PizzaGame {
                 leg.orientation = simd_quatf(angle: index == 0 ? swing : -swing, axis: [1, 0, 0])
             }
         }
-        for (index, pizza) in shelfPizzas.enumerated() {
-            pizza.isEnabled = index < ovenReady
+        for oven in ovens {
+            for (index, pizza) in oven.shelf.enumerated() {
+                pizza.isEnabled = index < oven.ready
+            }
+            if let bar = oven.bar {
+                bar.isEnabled = oven.ready < Self.ovenSlots
+                bar.scale = [max(oven.progress, 0.02), 1, 1]
+                bar.position = [-(1 - oven.progress) * 0.6, 0, 0]
+            }
         }
         musicBox?.scale = [1, 1 + abs(sin(elapsed * 6)) * 0.04, 1]
-        if let bakeBar {
-            bakeBar.isEnabled = ovenReady < Self.ovenSlots
-            bakeBar.scale = [max(bakeProgress, 0.02), 1, 1]
-            bakeBar.position = [-(1 - bakeProgress) * 0.6, 0, 0]
-        }
+
     }
 
     // MARK: - Room
@@ -535,23 +573,30 @@ final class PizzaGame {
         signEntity.position = [layout.ovenPosition.x + 2.4 - sign.bounds.center.x, 2.2, -4.95]
         room.addChild(signEntity)
 
-        // Oven with shelf pizzas and a baking progress bar.
-        let oven = PizzaModels.oven()
-        oven.position = layout.ovenPosition
-        room.addChild(oven)
-        for i in 0..<Self.ovenSlots {
-            let pizza = PizzaModels.pizza()
-            pizza.position = layout.ovenPosition + [Float(i - 1) * 0.85, 1.13, 1.3]
-            pizza.isEnabled = false
-            room.addChild(pizza)
-            shelfPizzas.append(pizza)
+        // Ovens with shelf pizzas and baking progress bars (the second one only when bought).
+        var ovenPositions: [SIMD3<Float>] = [layout.ovenPosition]
+        if extras.contains(.secondOven) { ovenPositions.append([1.0, 0, -3.5]) }
+        ovens = []
+        for position in ovenPositions {
+            let ovenModel = PizzaModels.oven()
+            ovenModel.position = position
+            room.addChild(ovenModel)
+            var oven = Oven(position: position, pickup: [position.x, -1.7])
+            for i in 0..<Self.ovenSlots {
+                let pizza = PizzaModels.pizza()
+                pizza.position = position + [Float(i - 1) * 0.85, 1.13, 1.3]
+                pizza.isEnabled = false
+                room.addChild(pizza)
+                oven.shelf.append(pizza)
+            }
+            let barBackground = PizzaModels.box([1.3, 0.14, 0.05], corner: 0.04, TrackFactory.colorMaterial([0.2, 0.2, 0.22], roughness: 0.6),
+                                                at: position + [0, 3.0, 0.9])
+            room.addChild(barBackground)
+            let fill = ModelEntity(mesh: .generateBox(size: [1.2, 0.09, 0.06], cornerRadius: 0.03), materials: [RingVisual.glowing(.orange, intensity: 1)])
+            barBackground.addChild(fill)
+            oven.bar = fill
+            ovens.append(oven)
         }
-        let barBackground = PizzaModels.box([1.3, 0.14, 0.05], corner: 0.04, TrackFactory.colorMaterial([0.2, 0.2, 0.22], roughness: 0.6),
-                                            at: layout.ovenPosition + [0, 3.0, 0.9])
-        room.addChild(barBackground)
-        let fill = ModelEntity(mesh: .generateBox(size: [1.2, 0.09, 0.06], cornerRadius: 0.03), materials: [RingVisual.glowing(.orange, intensity: 1)])
-        barBackground.addChild(fill)
-        bakeBar = fill
 
         // Counter, tables and some plants.
         let counter = PizzaModels.counter(length: layout.counterLength)
@@ -578,7 +623,7 @@ final class PizzaGame {
             neon.position = [5.85 - text.bounds.center.x, 3.3, -5.0]
             room.addChild(neon)
         }
-        for position in layout.tables {
+        for position in tables {
             let table = PizzaModels.table()
             table.position = [position.x, 0, position.y]
             room.addChild(table)
