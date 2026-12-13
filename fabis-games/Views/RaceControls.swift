@@ -7,6 +7,13 @@
 
 import SwiftUI
 
+/// A game that is driven with the steering controls and pedals.
+protocol DriverInputReceiver: AnyObject {
+    var input: DriverInput { get set }
+}
+
+extension RaceGame: DriverInputReceiver {}
+
 /// A control that reports when a finger touches it and when it lets go.
 /// Several of them can be held at the same time (e.g. gas and steering).
 struct HoldButton<Content: View>: View {
@@ -36,7 +43,7 @@ struct HoldButton<Content: View>: View {
 }
 
 struct SteeringControls: View {
-    let game: RaceGame
+    let game: any DriverInputReceiver
     var scale: CGFloat = 1
 
     var body: some View {
@@ -61,7 +68,7 @@ struct SteeringControls: View {
 
 /// A steering wheel on the touch screen: drag around it to steer, let go and it springs back.
 struct SteeringWheelControl: View {
-    let game: RaceGame
+    let game: any DriverInputReceiver
     var size: CGFloat = 190
 
     /// Wheel rotation in degrees; clockwise steers right.
@@ -188,7 +195,7 @@ struct JumpButton: View {
 }
 
 struct PedalControls: View {
-    let game: RaceGame
+    let game: any DriverInputReceiver
     var scale: CGFloat = 1
 
     var body: some View {

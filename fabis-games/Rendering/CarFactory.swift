@@ -57,6 +57,9 @@ enum CarFactory {
         case .coupe:
             Proportions(length: 4.4, width: 1.9, bodyHeight: 0.5, clearance: 0.24, wheelRadius: 0.35,
                         wheelbase: 2.65, cabinLength: 1.75, cabinHeight: 0.46, cabinOffset: -0.45)
+        case .jeep:
+            Proportions(length: 4.1, width: 2.0, bodyHeight: 0.8, clearance: 0.62, wheelRadius: 0.55,
+                        wheelbase: 2.6, cabinLength: 2.1, cabinHeight: 0.78, cabinOffset: -0.5)
         }
     }
 
@@ -151,16 +154,47 @@ enum CarFactory {
             body.addChild(box([p.width * 0.98, 0.05, 0.42], corner: 0.02, paint, at: [0, bodyTop + 0.34, wingZ]))
             // Front splitter.
             body.addChild(box([p.width * 0.95, 0.04, 0.2], corner: 0.01, plastic, at: [0, bodyBottom - 0.02, halfLength - 0.02]))
+        case .jeep:
+            let roofY = bodyTop + p.cabinHeight
+            // Light bar on the roof.
+            body.addChild(box([p.width * 0.8, 0.1, 0.14], corner: 0.03, plastic, at: [0, roofY + 0.08, p.cabinOffset + p.cabinLength / 2 - 0.15]))
+            for x: Float in [-0.6, -0.2, 0.2, 0.6] {
+                let lamp = cylinder(radius: 0.08, height: 0.06, lightMaterial(UIColor(red: 1, green: 0.97, blue: 0.85, alpha: 1), intensity: 2),
+                                    at: [x, roofY + 0.08, p.cabinOffset + p.cabinLength / 2 - 0.07])
+                lamp.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+                body.addChild(lamp)
+            }
+            // Snorkel next to the windscreen.
+            body.addChild(box([0.12, p.cabinHeight + 0.2, 0.12], corner: 0.04, plastic,
+                              at: [-halfWidth - 0.02, bodyTop + p.cabinHeight / 2, p.cabinOffset + p.cabinLength / 2 + 0.05]))
+            // Black wheel arches, spare wheel and a sturdy bull bar.
+            for z: Float in [p.wheelbase / 2, -p.wheelbase / 2] {
+                for side: Float in [-1, 1] {
+                    body.addChild(box([0.2, 0.14, p.wheelRadius * 2.4], corner: 0.05, plastic,
+                                      at: [side * (halfWidth + 0.04), bodyBottom + 0.12, z]))
+                }
+            }
+            let spare = cylinder(radius: 0.48, height: 0.32, plastic, at: [0, bodyBottom + p.bodyHeight * 0.6, -halfLength - 0.22])
+            spare.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+            body.addChild(spare)
+            body.addChild(box([p.width * 0.85, 0.1, 0.1], corner: 0.03, chrome, at: [0, bodyBottom + 0.3, halfLength + 0.22]))
+            for x: Float in [-0.45, 0.45] {
+                body.addChild(box([0.08, 0.55, 0.08], corner: 0.02, chrome, at: [x, bodyBottom + 0.45, halfLength + 0.22]))
+            }
         }
 
         // Wheels.
         var steeringPivots: [Entity] = []
         var spinners: [Entity] = []
-        let tireWidth: Float = spec.bodyStyle == .suv ? 0.32 : 0.27
+        let tireWidth: Float = switch spec.bodyStyle {
+        case .suv: 0.32
+        case .jeep: 0.42
+        default: 0.27
+        }
         for (z, isFront) in [(p.wheelbase / 2, true), (-p.wheelbase / 2, false)] {
             for side: Float in [-1, 1] {
                 let pivot = Entity()
-                pivot.position = [side * (halfWidth - tireWidth / 2 + 0.04), p.wheelRadius, z]
+                pivot.position = [side * (halfWidth - tireWidth / 2 + (spec.bodyStyle == .jeep ? 0.16 : 0.04)), p.wheelRadius, z]
                 let spinner = makeWheel(radius: p.wheelRadius, width: tireWidth, side: side, rim: chrome)
                 pivot.addChild(spinner)
                 root.addChild(pivot)

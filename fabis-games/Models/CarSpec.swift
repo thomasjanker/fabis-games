@@ -10,6 +10,8 @@ enum CarBodyStyle: Hashable {
     case hatchback
     case suv
     case coupe
+    /// High off-road vehicle with big tyres, only used in the off-road mode.
+    case jeep
 }
 
 /// Describes a selectable rally car: its look and its driving characteristics.
@@ -42,6 +44,23 @@ struct CarSpec: Identifiable, Hashable {
     var accelerationRating: Double { Double((acceleration - 5) / 6) }
     var handlingRating: Double { Double((grip - 2.5) / 4) }
     var offroadRating: Double { Double(offroad) }
+
+    /// The off-road vehicle for climbing mountains.
+    static let offroader = CarSpec(
+        id: "bergziege",
+        name: "Bergziege 4x4",
+        tagline: "Geländewagen für steile Berge",
+        bodyStyle: .jeep,
+        paint: UIColor(red: 0.3, green: 0.58, blue: 0.12, alpha: 1),
+        stripe: UIColor(white: 0.1, alpha: 1),
+        number: 4,
+        topSpeedKmh: 110,
+        acceleration: 8.5,
+        grip: 7,
+        steering: 1.8,
+        offroad: 1,
+        price: 0
+    )
 
     static let all: [CarSpec] = [
         CarSpec(

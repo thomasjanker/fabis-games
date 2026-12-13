@@ -54,6 +54,19 @@ Im Rallye-Menü oben rechts kann man einmalig den **Sprung für 150 Münzen** ka
 
 Rechts unten sind **Gas** und **Bremse** (im Stand fährt das Auto rückwärts) und – wenn gekauft – der **Sprung**.
 
+### Offroad-Modus ⛰️
+
+Im Rallye-Menü kannst du oben zwischen **Rallye** und **Offroad** wählen. Im Offroad-Modus fährst du mit dem Geländewagen **Bergziege 4x4** frei durch eine Sommerlandschaft mit Wiesen, Blumen, Wäldern und fünf steilen Bergen.
+
+![Mit der Bergziege den Hang hinauf](docs/images/offroad-berg.jpg)
+
+- Fahr auf alle **5 Gipfel** (Kuhalm, Adlerhorst, Großer Zacken, Felsnase, Donnerkopf) – jeder Gipfel bringt **+25 Münzen**. Ein Pfeil oben rechts zeigt zum nächsten Gipfel.
+- **Münzen** (+5) liegen auf den Wegen, auf denen man hochkommt.
+- Grüne Hänge schafft der Geländewagen – bis gut 30° steil. Auf **grauem Fels** ist es zu steil: Die Reifen rutschen, Gas und Bremse helfen nicht mehr.
+- Rutschst du zu lange (oder landest zu hart), **explodiert** das Auto. Danach geht es an einer sicheren Stelle kurz davor weiter – Münzen kostet das nicht.
+
+![BUMM – abgerutscht!](docs/images/offroad-explosion.jpg)
+
 ---
 
 ## ✈️ Stuntflug
@@ -195,6 +208,7 @@ Alle 3D-Modelle und Texturen werden beim Start per Code erzeugt – das Projekt 
 | Ordner | Inhalt |
 | --- | --- |
 | `Models/` | Autos (`CarSpec`), Strecken (`TrackSpec`) und der gemeinsame Spielstand mit Münzen (`PlayerProgress`) |
+| `Offroad/` | Offroad-Modus: Berglandschaft mit Gipfeln (`OffroadTerrain`), Fahren am Hang, Abrutschen und Explosion (`OffroadGame`), Anzeigen |
 | `Game/` | Rallye: Spiellogik (`RaceGame`), Fahrphysik, Streckenverlauf, Tiere, Lenkmodi und Neigungssensor (`Steering`) |
 | `Flight/` | Stuntflug: Flugzeuge, Parcours und Stunts (`FlightSpecs`), Flugphysik mit Flughilfe (`FlightGame`), Münzen, Ringe, Hindernisse und Landschaft, Menü und Anzeigen |
 | `Rendering/` | Aufbau von Autos, Landschaft, Straße und Bäumen; prozedurale Texturen und Himmel |

@@ -29,6 +29,7 @@ struct ContentView: View {
     @State private var selectedCar = CarSpec.all[0]
     @State private var selectedTrack = TrackSpec.all[0]
     @State private var race: RaceSetup?
+    @State private var offroadRun: UUID?
 
     @State private var selectedPlane = PlaneSpec.all[0]
     @State private var selectedCourse = FlightCourseSpec.all[0]
@@ -44,6 +45,11 @@ struct ContentView: View {
                     self.race = nil
                 }
                 .id(race.id)
+            } else if let offroadRun {
+                OffroadView(progress: progress) {
+                    self.offroadRun = nil
+                }
+                .id(offroadRun)
             } else if let flight {
                 FlightView(plane: flight.plane, course: flight.course, progress: progress) {
                     self.flight = nil
@@ -70,6 +76,8 @@ struct ContentView: View {
                 case .rally:
                     MenuView(progress: progress, selectedCar: $selectedCar, selectedTrack: $selectedTrack) {
                         race = RaceSetup(car: selectedCar, track: selectedTrack)
+                    } onStartOffroad: {
+                        offroadRun = UUID()
                     } onBack: {
                         game = nil
                     }

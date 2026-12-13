@@ -1,0 +1,546 @@
+//
+//  OffroadGame.swift
+//  fabis-games
+//
+//  Free driving with the off-road vehicle through the mountains. Climb to the
+//  five summits and collect coins on the way. On rock that is too steep the tyres
+//  lose their grip – slide for too long and the car explodes.
+//
+
+import Observation
+import RealityKit
+import SwiftUI
+
+@Observable
+final class OffroadGame: DriverInputReceiver {
+    enum Phase: Equatable {
+        case loading
+        case driving
+        case exploded
+        case finished
+    }
+
+    struct Banner: Equatable {
+        let id = UUID()
+        let text: String
+        let isGood: Bool
+    }
+
+    static let coinValue = 5
+    static let summitBonus = 25
+    /// Sliding this long on rock makes the car explode.
+    static let slideLimit: Float = 1.6
+
+    let car = CarSpec.offroader
+
+    // HUD state, only updated when the shown value changes.
+    private(set) var phase: Phase = .loading
+    private(set) var speedKmh = 0
+    private(set) var altitude = 0
+    private(set) var coinsEarned = 0
+    private(set) var summitsReached: Set<Int> = []
+    private(set) var displayTime: Double = 0
+    private(set) var banner: Banner?
+    /// 0 … 1 while sliding, how close the car is to exploding.
+    private(set) var slideWarning: Float = 0
+    /// Direction to the nearest summit not yet reached, relative to the camera (radians, 0 = straight ahead).
+    private(set) var targetAngle: Double = 0
+    private(set) var targetName = ""
+    private(set) var targetDistance = 0
+    private(set) var explosions = 0
+
+    var summitsTotal: Int { OffroadTerrain.mountains.count }
+
+    @ObservationIgnored var input = DriverInput()
+    @ObservationIgnored var steeringProvider: (() -> Float?)?
+    @ObservationIgnored var onCoins: ((Int) -> Void)?
+
+    @ObservationIgnored private var physics: CarPhysics
+    @ObservationIgnored private var rig: CarRig?
+    @ObservationIgnored private var obstacles: [Obstacle] = []
+    @ObservationIgnored private var flags: [ModelEntity] = []
+    @ObservationIgnored private var coins: [(entity: Entity, position: SIMD3<Float>)] = []
+    @ObservationIgnored private var sceneRoot: Entity?
+    @ObservationIgnored private let camera = Entity()
+    @ObservationIgnored private let sun = DirectionalLight()
+    @ObservationIgnored private var subscription: EventSubscription?
+
+    // Vertical motion and tilt.
+    @ObservationIgnored private var y: Float = 0
+    @ObservationIgnored private var verticalVelocity: Float = 0
+    @ObservationIgnored private var isAirborne = false
+    @ObservationIgnored private var tilt = simd_quatf(angle: 0, axis: [0, 1, 0])
+    @ObservationIgnored private var slideTime: Float = 0
+    @ObservationIgnored private var isSliding = false
+
+    /// Recent places where the car stood safely; after an explosion it starts again there.
+    @ObservationIgnored private var safeSpots: [(time: Double, position: SIMD2<Float>, heading: Float)] = []
+    @ObservationIgnored private var explosionTime: Float = 0
+    @ObservationIgnored private var explosion: Entity?
+    @ObservationIgnored private var debris: [(entity: Entity, velocity: SIMD3<Float>, spin: SIMD3<Float>)] = []
+
+    @ObservationIgnored private var driveTime: Double = 0
+    @ObservationIgnored private var elapsed: Float = 0
+    @ObservationIgnored private var bannerTime: Float = 0
+    @ObservationIgnored private var coinSpin: Float = 0
+    @ObservationIgnored private var cameraPosition: SIMD3<Float> = .zero
+    @ObservationIgnored private var cameraHeading: Float = 0
+    @ObservationIgnored private var dustRate: Float = 0
+    @ObservationIgnored private var shake: Float = 0
+
+    init() {
+        physics = CarPhysics(spec: CarSpec.offroader)
+    }
+
+    // MARK: - Setup
+
+    func buildScene(in content: RealityViewCameraContent) async {
+        let scene = await OffroadSceneFactory.build()
+        content.add(scene.root)
+        sceneRoot = scene.root
+        obstacles = scene.obstacles
+        flags = scene.flags
+        content.add(makeCoins())
+
+        let rig = CarFactory.build(car, dustColor: UIColor(red: 0.5, green: 0.42, blue: 0.3, alpha: 1))
+        content.add(rig.root)
+        self.rig = rig
+
+        camera.components.set(PerspectiveCameraComponent(near: 0.2, far: 3000, fieldOfViewInDegrees: 62))
+        content.add(camera)
+
+        sun.light.intensity = 3600
+        sun.light.color = UIColor(red: 1, green: 0.96, blue: 0.88, alpha: 1)
+        sun.shadow = DirectionalLightComponent.Shadow(maximumDistance: 60, depthBias: 1.5)
+        sun.look(at: .zero, from: ProceduralTextures.sunDirection * 100, relativeTo: nil)
+        content.add(sun)
+
+        restart()
+        subscription = content.subscribe(to: SceneEvents.Update.self) { [weak self] event in
+            self?.update(dt: Float(event.deltaTime))
+        }
+    }
+
+    func stop() {
+        subscription?.cancel()
+        subscription = nil
+    }
+
+    func restart() {
+        summitsReached = []
+        coinsEarned = 0
+        driveTime = 0
+        displayTime = 0
+        explosions = 0
+        banner = nil
+        for coin in coins { coin.entity.isEnabled = true }
+        for flag in flags { flag.model?.materials = [RingVisual.glowing(UIColor(red: 1, green: 0.45, blue: 0, alpha: 1), intensity: 0.8)] }
+        safeSpots = []
+        // Start in the meadow, looking towards the first mountains.
+        respawn(at: OffroadTerrain.start, heading: 0)
+        phase = .driving
+    }
+
+    private func respawn(at position: SIMD2<Float>, heading: Float) {
+        clearExplosion()
+        physics = CarPhysics(spec: car)
+        physics.position = position
+        physics.heading = heading
+        input = DriverInput()
+        y = OffroadTerrain.height(at: position)
+        verticalVelocity = 0
+        isAirborne = false
+        slideTime = 0
+        isSliding = false
+        slideWarning = 0
+        rig?.root.isEnabled = true
+        tilt = groundTilt()
+        cameraHeading = heading
+        cameraPosition = desiredCameraPosition()
+        updateVisuals(dt: 0)
+    }
+
+    // MARK: - Frame update
+
+    private func update(dt rawDt: Float) {
+        let dt = min(rawDt, 1 / 20)
+        elapsed += dt
+
+        switch phase {
+        case .loading:
+            return
+        case .driving:
+            driveTime += Double(dt)
+            let rounded = (driveTime * 10).rounded(.down) / 10
+            if rounded != displayTime { displayTime = rounded }
+            if let steeringProvider { input.analogSteering = steeringProvider() }
+            drive(dt: dt, input: input)
+            collectCoins()
+            checkSummits()
+        case .finished:
+            drive(dt: dt, input: DriverInput())
+            physics.velocity *= max(0, 1 - 1.5 * dt)
+        case .exploded:
+            updateExplosion(dt: dt)
+        }
+
+        if banner != nil {
+            bannerTime -= dt
+            if bannerTime <= 0 { banner = nil }
+        }
+        let kmh = phase == .exploded ? 0 : Int((physics.speed * 3.6).rounded())
+        if kmh != speedKmh { speedKmh = kmh }
+        let meters = Int(y.rounded())
+        if meters != altitude { altitude = meters }
+        updateTarget()
+        updateVisuals(dt: dt)
+    }
+
+    private func drive(dt: Float, input: DriverInput) {
+        let gradient = OffroadTerrain.gradient(at: physics.position)
+        let steepness = length(gradient)
+        let tooSteep = steepness > OffroadTerrain.gripLimit
+
+        var active = input
+        var surface = Surface(grip: 1, drag: 0.05, speedFactor: 1)
+        if isAirborne {
+            // No traction in the air.
+            active = DriverInput()
+            surface = Surface(grip: 0, drag: 0, speedFactor: 1)
+        } else {
+            // Gravity pulls the car downhill; on rock the tyres barely hold.
+            var pull = -gradient / (1 + steepness * steepness) * 9.81
+            if tooSteep {
+                pull *= 1.8
+                active.throttle = false
+                active.brake = false
+                surface = Surface(grip: 0.06, drag: 0, speedFactor: 1)
+            }
+            physics.velocity += pull * dt
+        }
+        physics.update(dt: dt, input: active, surface: surface)
+
+        keepInside()
+        for obstacle in obstacles where distance_squared(obstacle.position, physics.position) < 16 {
+            _ = physics.collide(with: obstacle)
+        }
+
+        // Follow the ground, or fly over crests and fall back down.
+        let ground = OffroadTerrain.height(at: physics.position)
+        if isAirborne {
+            verticalVelocity -= 20 * dt
+            y += verticalVelocity * dt
+            if y <= ground {
+                if verticalVelocity < -17, phase == .driving {
+                    explode(message: "BUMM! Zu hart gelandet!")
+                    return
+                }
+                y = ground
+                isAirborne = false
+                shake = min(-verticalVelocity * 0.02, 0.25)
+            }
+        } else {
+            let groundRate = (ground - y) / dt
+            if groundRate < verticalVelocity - 20 * dt - 1.5, physics.speed > 8 {
+                isAirborne = true
+                verticalVelocity -= 20 * dt
+                y += verticalVelocity * dt
+            } else {
+                verticalVelocity = groundRate
+                y = ground
+            }
+        }
+
+        // Sliding on rock: a little is fine, too long and the car explodes.
+        guard phase == .driving else { return }
+        let sliding = tooSteep && !isAirborne
+        if sliding {
+            slideTime += dt
+        } else {
+            slideTime = max(0, slideTime - dt * 1.5)
+        }
+        if sliding != isSliding { isSliding = sliding }
+        let warning = (slideTime / Self.slideLimit * 20).rounded() / 20
+        if warning != slideWarning { slideWarning = warning }
+        if slideTime > Self.slideLimit || (sliding && physics.speed > 18) {
+            explode(message: "BUMM! Abgerutscht!")
+            return
+        }
+
+        // Remember safe places to start again after an explosion.
+        if !isAirborne, steepness < 0.35, slideTime == 0,
+           safeSpots.last.map({ driveTime - $0.time > 1 }) ?? true {
+            safeSpots.append((driveTime, physics.position, physics.heading))
+            if safeSpots.count > 20 { safeSpots.removeFirst() }
+        }
+    }
+
+    private func keepInside() {
+        let limit = OffroadTerrain.limit
+        for axis in 0..<2 where abs(physics.position[axis]) > limit {
+            physics.position[axis] = limit * (physics.position[axis] > 0 ? 1 : -1)
+            physics.velocity[axis] = 0
+        }
+    }
+
+    // MARK: - Coins and summits
+
+    private func makeCoins() -> Entity {
+        let root = Entity()
+        var gold = PhysicallyBasedMaterial()
+        gold.baseColor = .init(tint: UIColor(red: 1.0, green: 0.78, blue: 0.18, alpha: 1))
+        gold.metallic = .init(floatLiteral: 1)
+        gold.roughness = .init(floatLiteral: 0.25)
+        gold.emissiveColor = .init(color: UIColor(red: 1.0, green: 0.7, blue: 0.1, alpha: 1))
+        gold.emissiveIntensity = 0.35
+        let template = ModelEntity(mesh: .generateCylinder(height: 0.14, radius: 0.6), materials: [gold])
+        template.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+        for position in OffroadTerrain.coinPositions() {
+            let coin = Entity()
+            coin.position = position
+            coin.addChild(template.clone(recursive: true))
+            root.addChild(coin)
+            coins.append((coin, position))
+        }
+        return root
+    }
+
+    private func collectCoins() {
+        let car = SIMD3<Float>(physics.position.x, y + 1, physics.position.y)
+        for coin in coins where coin.entity.isEnabled && distance_squared(coin.position, car) < 2.4 * 2.4 {
+            coin.entity.isEnabled = false
+            coinsEarned += Self.coinValue
+            onCoins?(Self.coinValue)
+        }
+    }
+
+    private func checkSummits() {
+        for (index, mountain) in OffroadTerrain.mountains.enumerated() where !summitsReached.contains(index) {
+            guard distance(mountain.center, physics.position) < 9 else { continue }
+            summitsReached.insert(index)
+            coinsEarned += Self.summitBonus
+            onCoins?(Self.summitBonus)
+            flags[index].model?.materials = [RingVisual.glowing(UIColor(red: 0.2, green: 0.9, blue: 0.2, alpha: 1), intensity: 0.8)]
+            if summitsReached.count == summitsTotal {
+                phase = .finished
+                displayTime = driveTime
+            } else {
+                show(Banner(text: "Gipfel \(mountain.name)! +\(Self.summitBonus)", isGood: true), for: 2.2)
+            }
+        }
+    }
+
+    private func updateTarget() {
+        let open = OffroadTerrain.mountains.enumerated().filter { !summitsReached.contains($0.offset) }
+        guard let nearest = open.min(by: { distance($0.element.center, physics.position) < distance($1.element.center, physics.position) }) else {
+            if !targetName.isEmpty { targetName = "" }
+            return
+        }
+        let offset = nearest.element.center - physics.position
+        // Heading 0 drives towards +Z; positive headings turn left.
+        var angle = atan2(offset.x, offset.y) - cameraHeading
+        angle = atan2(sin(angle), cos(angle))
+        let rounded = Double((-angle * 20).rounded() / 20)
+        if rounded != targetAngle { targetAngle = rounded }
+        if nearest.element.name != targetName { targetName = nearest.element.name }
+        let meters = Int((length(offset) / 10).rounded()) * 10
+        if meters != targetDistance { targetDistance = meters }
+    }
+
+    private func show(_ banner: Banner, for duration: Float) {
+        self.banner = banner
+        bannerTime = duration
+    }
+
+    // MARK: - Explosion
+
+    private func explode(message: String) {
+        phase = .exploded
+        explosions += 1
+        explosionTime = 0
+        isSliding = false
+        slideWarning = 0
+        show(Banner(text: message, isGood: false), for: 2.4)
+        guard let rig, let sceneRoot else { return }
+        rig.root.isEnabled = false
+
+        let center = SIMD3<Float>(physics.position.x, y + 1, physics.position.y)
+        let blast = Entity()
+        blast.position = center
+        blast.addChild(Self.emitter(fire: true))
+        blast.addChild(Self.emitter(fire: false))
+        let flash = PointLight()
+        flash.light.color = UIColor(red: 1, green: 0.6, blue: 0.2, alpha: 1)
+        flash.light.intensity = 200_000
+        flash.light.attenuationRadius = 40
+        blast.addChild(flash)
+        sceneRoot.addChild(blast)
+        explosion = blast
+
+        // Bits of the car fly in all directions.
+        var rng = SeededRandom(seed: UInt64(explosions))
+        let materials = [TrackFactory.colorMaterial([0.3, 0.58, 0.12], roughness: 0.4), TrackFactory.colorMaterial([0.08, 0.08, 0.08], roughness: 0.8)]
+        for i in 0..<14 {
+            let size = SIMD3<Float>(rng.float(0.3...0.9), rng.float(0.1...0.4), rng.float(0.3...0.9))
+            let piece = ModelEntity(mesh: .generateBox(size: size, cornerRadius: 0.04), materials: [materials[i % 2]])
+            piece.position = center
+            sceneRoot.addChild(piece)
+            let direction = SIMD3<Float>(rng.float(-1...1), rng.float(0.6...1.6), rng.float(-1...1))
+            debris.append((piece, direction * rng.float(6...12) + SIMD3(physics.velocity.x, 0, physics.velocity.y) * 0.5,
+                           SIMD3(rng.float(-8...8), rng.float(-8...8), rng.float(-8...8))))
+        }
+        shake = 0.6
+    }
+
+    private func updateExplosion(dt: Float) {
+        explosionTime += dt
+        if let flash = explosion?.children.compactMap({ $0 as? PointLight }).first {
+            flash.light.intensity = max(0, 200_000 * (1 - explosionTime / 0.6))
+        }
+        for i in debris.indices {
+            var piece = debris[i]
+            piece.velocity.y -= 20 * dt
+            var position = piece.entity.position + piece.velocity * dt
+            let ground = OffroadTerrain.height(position.x, position.z) + 0.15
+            if position.y < ground {
+                position.y = ground
+                piece.velocity *= SIMD3(0.5, -0.3, 0.5)
+                piece.spin *= 0.5
+            }
+            piece.entity.position = position
+            let spin = length(piece.spin)
+            if spin > 0.01 {
+                piece.entity.orientation = simd_quatf(angle: spin * dt, axis: piece.spin / spin) * piece.entity.orientation
+            }
+            debris[i] = piece
+        }
+        if explosionTime > 2.8 {
+            // Start again a little before the slide began.
+            let spot = safeSpots.last(where: { driveTime - $0.time > 2.5 }) ?? safeSpots.first
+            phase = .driving
+            respawn(at: spot?.position ?? OffroadTerrain.start, heading: spot?.heading ?? 0)
+        }
+    }
+
+    private func clearExplosion() {
+        explosion?.removeFromParent()
+        explosion = nil
+        for piece in debris { piece.entity.removeFromParent() }
+        debris = []
+    }
+
+    private static func emitter(fire: Bool) -> Entity {
+        var emitter = ParticleEmitterComponent()
+        emitter.timing = .once(warmUp: nil, emit: .init(duration: fire ? 0.4 : 1.2))
+        emitter.emitterShape = .sphere
+        emitter.emitterShapeSize = [1.2, 1.2, 1.2]
+        emitter.birthLocation = .volume
+        emitter.birthDirection = .normal
+        emitter.speed = fire ? 7 : 2.5
+        emitter.speedVariation = fire ? 3 : 1
+        emitter.mainEmitter.birthRate = fire ? 900 : 160
+        emitter.mainEmitter.lifeSpan = fire ? 0.9 : 3
+        emitter.mainEmitter.lifeSpanVariation = 0.3
+        emitter.mainEmitter.size = fire ? 0.7 : 1.2
+        emitter.mainEmitter.sizeMultiplierAtEndOfLifespan = fire ? 2.5 : 4
+        emitter.mainEmitter.dampingFactor = fire ? 2.5 : 1
+        emitter.mainEmitter.acceleration = [0, fire ? 2 : 1.5, 0]
+        emitter.mainEmitter.angularSpeedVariation = 2
+        emitter.mainEmitter.opacityCurve = fire ? .quickFadeInOut : .gradualFadeInOut
+        emitter.mainEmitter.isLightingEnabled = !fire
+        if fire {
+            emitter.mainEmitter.blendMode = .additive
+            emitter.mainEmitter.color = .evolving(start: .single(UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1)),
+                                                  end: .single(UIColor(red: 0.9, green: 0.2, blue: 0.0, alpha: 0.6)))
+        } else {
+            emitter.mainEmitter.color = .evolving(start: .single(UIColor(white: 0.2, alpha: 0.8)),
+                                                  end: .single(UIColor(white: 0.45, alpha: 0)))
+        }
+        let entity = Entity()
+        entity.components.set(emitter)
+        return entity
+    }
+
+    // MARK: - Visuals
+
+    /// Orientation that makes the car lie flat on the slope under it.
+    private func groundTilt() -> simd_quatf {
+        let p = physics.position
+        let f = physics.forward * 1.5, l = -physics.right * 0.9
+        func point(_ q: SIMD2<Float>) -> SIMD3<Float> { [q.x, OffroadTerrain.height(at: q), q.y] }
+        let forward = normalize(point(p + f) - point(p - f))
+        let left = point(p + l) - point(p - l)
+        let up = normalize(cross(forward, left))
+        let x = normalize(cross(up, forward))
+        let y = cross(forward, x)
+        return simd_quatf(simd_float3x3(columns: (x, y, forward)))
+    }
+
+    private func updateVisuals(dt: Float) {
+        guard let rig else { return }
+        if phase != .exploded {
+            let target: simd_quatf
+            if isAirborne {
+                // Keep the angle from the ground, nose dips when falling.
+                target = simd_quatf(angle: physics.heading, axis: [0, 1, 0]) * simd_quatf(angle: -verticalVelocity * 0.02, axis: [1, 0, 0])
+            } else {
+                target = groundTilt()
+            }
+            tilt = dt > 0 ? simd_slerp(tilt, target, 1 - exp(-12 * dt)) : target
+            rig.root.position = [physics.position.x, y, physics.position.y]
+            rig.root.orientation = tilt
+
+            let roll = min(max(physics.lateralAcceleration * 0.01, -0.06), 0.06)
+            let pitch = min(max(-physics.longitudinalAcceleration * 0.005, -0.04), 0.04)
+            rig.body.orientation = simd_quatf(angle: pitch, axis: [1, 0, 0]) * simd_quatf(angle: roll, axis: [0, 0, 1])
+            let bump = sin(elapsed * 31) * min(physics.speed / 25, 1) * 0.015 + (isSliding ? sin(elapsed * 60) * 0.03 : 0)
+            rig.body.position = [0, bump, 0]
+            for pivot in rig.steeringPivots {
+                pivot.orientation = simd_quatf(angle: -physics.steerAngle, axis: [0, 1, 0])
+            }
+            // Spinning wheels while sliding on rock.
+            let spinRate = isSliding && input.throttle ? 25 : physics.forwardSpeed
+            wheelSpin += spinRate * dt / rig.wheelRadius
+            for spinner in rig.wheelSpinners {
+                spinner.orientation = simd_quatf(angle: wheelSpin, axis: [1, 0, 0])
+            }
+            if let dust = rig.dust, var emitter = dust.components[ParticleEmitterComponent.self] {
+                let rate: Float = isAirborne ? 0 : min(physics.speed * 5 + physics.slip * 25 + (isSliding ? 150 : 0), 300)
+                if abs(rate - dustRate) > 4 || (rate == 0 && dustRate != 0) {
+                    emitter.mainEmitter.birthRate = rate
+                    dust.components.set(emitter)
+                    dustRate = rate
+                }
+            }
+        }
+
+        coinSpin += dt * 3
+        let coinRotation = simd_quatf(angle: coinSpin, axis: [0, 1, 0])
+        for coin in coins where coin.entity.isEnabled {
+            coin.entity.orientation = coinRotation
+        }
+
+        // Chase camera, always kept above the ground.
+        if phase != .exploded {
+            let delta = atan2(sin(physics.heading - cameraHeading), cos(physics.heading - cameraHeading))
+            cameraHeading += delta * (dt > 0 ? 1 - exp(-3.5 * dt) : 1)
+        }
+        let desired = desiredCameraPosition()
+        cameraPosition = dt > 0 ? simd_mix(cameraPosition, desired, SIMD3(repeating: 1 - exp(-6 * dt))) : desired
+        shake = max(0, shake - dt * 0.8)
+        let jitter = SIMD3<Float>(sin(elapsed * 53), sin(elapsed * 61), 0) * shake
+        let carPosition = SIMD3<Float>(physics.position.x, y, physics.position.y)
+        let forward = SIMD3<Float>(sin(cameraHeading), 0, cos(cameraHeading))
+        camera.look(at: carPosition + forward * 3 + [0, 1.2, 0] + jitter, from: cameraPosition + jitter, relativeTo: nil)
+    }
+
+    @ObservationIgnored private var wheelSpin: Float = 0
+
+    private func desiredCameraPosition() -> SIMD3<Float> {
+        let backward = -SIMD2<Float>(sin(cameraHeading), cos(cameraHeading))
+        let distance: Float = phase == .exploded ? 12 : 8
+        let p = physics.position + backward * distance
+        let ground = OffroadTerrain.height(at: p)
+        return [p.x, max(y + 3.2, ground + 2), p.y]
+    }
+}
