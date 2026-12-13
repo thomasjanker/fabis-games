@@ -60,6 +60,12 @@ enum CarFactory {
         case .jeep:
             Proportions(length: 4.1, width: 2.0, bodyHeight: 0.8, clearance: 0.62, wheelRadius: 0.55,
                         wheelbase: 2.6, cabinLength: 2.1, cabinHeight: 0.78, cabinOffset: -0.5)
+        case .buggy:
+            Proportions(length: 3.3, width: 1.7, bodyHeight: 0.38, clearance: 0.5, wheelRadius: 0.48,
+                        wheelbase: 2.3, cabinLength: 1.5, cabinHeight: 0.85, cabinOffset: -0.3)
+        case .monster:
+            Proportions(length: 4.4, width: 2.1, bodyHeight: 0.75, clearance: 1.25, wheelRadius: 0.98,
+                        wheelbase: 2.9, cabinLength: 1.7, cabinHeight: 0.75, cabinOffset: -0.2)
         }
     }
 
@@ -86,11 +92,13 @@ enum CarFactory {
 
         // Glass cabin with painted roof and pillars: looks like windows all around.
         let cabinY = bodyTop + p.cabinHeight / 2 - 0.03
-        body.addChild(box([p.width * 0.86, p.cabinHeight, p.cabinLength], corner: 0.14, glass, at: [0, cabinY, p.cabinOffset]))
-        body.addChild(box([p.width * 0.84, 0.07, p.cabinLength * 0.82], corner: 0.03, paint, at: [0, bodyTop + p.cabinHeight - 0.02, p.cabinOffset]))
-        body.addChild(box([p.width * 0.875, p.cabinHeight * 0.9, 0.14], corner: 0.03, paint, at: [0, cabinY, p.cabinOffset + 0.1]))
-        body.addChild(box([p.width * 0.875, p.cabinHeight * 0.9, 0.12], corner: 0.03, paint,
-                          at: [0, cabinY, p.cabinOffset - p.cabinLength / 2 + 0.12]))
+        if spec.bodyStyle != .buggy {
+            body.addChild(box([p.width * 0.86, p.cabinHeight, p.cabinLength], corner: 0.14, glass, at: [0, cabinY, p.cabinOffset]))
+            body.addChild(box([p.width * 0.84, 0.07, p.cabinLength * 0.82], corner: 0.03, paint, at: [0, bodyTop + p.cabinHeight - 0.02, p.cabinOffset]))
+            body.addChild(box([p.width * 0.875, p.cabinHeight * 0.9, 0.14], corner: 0.03, paint, at: [0, cabinY, p.cabinOffset + 0.1]))
+            body.addChild(box([p.width * 0.875, p.cabinHeight * 0.9, 0.12], corner: 0.03, paint,
+                              at: [0, cabinY, p.cabinOffset - p.cabinLength / 2 + 0.12]))
+        }
 
         // Bumpers.
         body.addChild(box([p.width * 1.01, 0.26, 0.28], corner: 0.08, plastic, at: [0, bodyBottom + 0.1, halfLength - 0.05]))
@@ -181,6 +189,56 @@ enum CarFactory {
             for x: Float in [-0.45, 0.45] {
                 body.addChild(box([0.08, 0.55, 0.08], corner: 0.02, chrome, at: [x, bodyBottom + 0.45, halfLength + 0.22]))
             }
+        case .buggy, .monster:
+            break
+        }
+
+        // Off-road extras.
+        switch spec.bodyStyle {
+        case .buggy:
+            // Open roll cage with a driver in a helmet.
+            let tube = TrackFactory.colorMaterial([0.12, 0.12, 0.13], roughness: 0.35, metallic: 0.8)
+            let cageTop = bodyTop + p.cabinHeight
+            let front = p.cabinOffset + p.cabinLength / 2, back = p.cabinOffset - p.cabinLength / 2
+            for x in [-halfWidth * 0.8, halfWidth * 0.8] {
+                for z in [front, back] {
+                    body.addChild(box([0.07, p.cabinHeight, 0.07], corner: 0.02, tube, at: [x, bodyTop + p.cabinHeight / 2, z]))
+                }
+                body.addChild(box([0.07, 0.07, p.cabinLength], corner: 0.02, tube, at: [x, cageTop, p.cabinOffset]))
+            }
+            for z in [front, back] {
+                body.addChild(box([halfWidth * 1.6, 0.07, 0.07], corner: 0.02, tube, at: [0, cageTop, z]))
+            }
+            body.addChild(box([0.5, 0.5, 0.5], corner: 0.08, plastic, at: [0, bodyTop + 0.25, p.cabinOffset - 0.15]))
+            let helmet = ModelEntity(mesh: .generateSphere(radius: 0.2), materials: [paintMaterial(spec.stripe)])
+            helmet.position = [0, bodyTop + 0.68, p.cabinOffset - 0.05]
+            body.addChild(helmet)
+            body.addChild(box([0.3, 0.1, 0.05], corner: 0.02, glass, at: [0, bodyTop + 0.68, p.cabinOffset + 0.13]))
+            // Engine at the back.
+            body.addChild(box([0.9, 0.35, 0.6], corner: 0.06, chrome, at: [0, bodyTop + 0.1, -halfLength + 0.4]))
+        case .monster:
+            // Light bar, exhaust stacks and a pick-up bed.
+            let roofY = bodyTop + p.cabinHeight
+            for x: Float in [-0.6, -0.2, 0.2, 0.6] {
+                let lamp = cylinder(radius: 0.09, height: 0.07, lightMaterial(UIColor(red: 1, green: 0.97, blue: 0.85, alpha: 1), intensity: 2),
+                                    at: [x, roofY + 0.1, p.cabinOffset + p.cabinLength / 2 - 0.1])
+                lamp.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+                body.addChild(lamp)
+            }
+            for x: Float in [-0.75, 0.75] {
+                body.addChild(cylinder(radius: 0.08, height: 1.3, chrome, at: [x, bodyTop + 0.55, p.cabinOffset - p.cabinLength / 2 - 0.1]))
+            }
+            body.addChild(box([p.width * 0.9, 0.05, 1.3], corner: 0.02, plastic, at: [0, bodyTop + 0.01, -halfLength + 0.75]))
+            // Suspension struts down to the axles.
+            for z in [p.wheelbase / 2, -p.wheelbase / 2] {
+                body.addChild(box([p.width * 1.1, 0.14, 0.14], corner: 0.03, chrome, at: [0, p.wheelRadius, z]))
+                for x: Float in [-0.6, 0.6] {
+                    body.addChild(box([0.12, p.clearance - p.wheelRadius + 0.1, 0.12], corner: 0.03, stripe,
+                                      at: [x, (p.clearance + p.wheelRadius) / 2, z]))
+                }
+            }
+        default:
+            break
         }
 
         // Wheels.
@@ -188,13 +246,20 @@ enum CarFactory {
         var spinners: [Entity] = []
         let tireWidth: Float = switch spec.bodyStyle {
         case .suv: 0.32
-        case .jeep: 0.42
+        case .jeep, .buggy: 0.42
+        case .monster: 0.75
         default: 0.27
+        }
+        let wheelOut: Float = switch spec.bodyStyle {
+        case .jeep: 0.16
+        case .buggy: 0.3
+        case .monster: 0.45
+        default: 0.04
         }
         for (z, isFront) in [(p.wheelbase / 2, true), (-p.wheelbase / 2, false)] {
             for side: Float in [-1, 1] {
                 let pivot = Entity()
-                pivot.position = [side * (halfWidth - tireWidth / 2 + (spec.bodyStyle == .jeep ? 0.16 : 0.04)), p.wheelRadius, z]
+                pivot.position = [side * (halfWidth - tireWidth / 2 + wheelOut), p.wheelRadius, z]
                 let spinner = makeWheel(radius: p.wheelRadius, width: tireWidth, side: side, rim: chrome)
                 pivot.addChild(spinner)
                 root.addChild(pivot)
@@ -202,8 +267,10 @@ enum CarFactory {
                 if isFront { steeringPivots.append(pivot) }
 
                 // Mud flap behind each wheel.
-                body.addChild(box([tireWidth, 0.3, 0.02], corner: 0.005, stripe,
-                                  at: [pivot.position.x, p.clearance - 0.02, z - p.wheelRadius - 0.12]))
+                if spec.bodyStyle != .monster && spec.bodyStyle != .buggy {
+                    body.addChild(box([tireWidth, 0.3, 0.02], corner: 0.005, stripe,
+                                      at: [pivot.position.x, p.clearance - 0.02, z - p.wheelRadius - 0.12]))
+                }
             }
         }
 

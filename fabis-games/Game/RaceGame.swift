@@ -48,6 +48,8 @@ final class RaceGame {
 
     /// Set by the on-screen controls.
     @ObservationIgnored var input = DriverInput()
+    /// Cruise control slider, 0 (off) … 1 (top speed).
+    var cruiseLevel: Float = 0
     /// Called for every coin the car drives through.
     @ObservationIgnored var onCoinCollected: (() -> Void)?
     /// Called when the car hits an animal.
@@ -132,6 +134,7 @@ final class RaceGame {
         physics.heading = atan2(tangent.x, tangent.y)
 
         input = DriverInput()
+        cruiseLevel = 0
         raceTime = 0
         lapStartTime = 0
         countdownRemaining = 3
@@ -193,7 +196,8 @@ final class RaceGame {
         }
 
         // Only accept input while racing; afterwards the car rolls out.
-        let activeInput = phase == .racing ? input : DriverInput()
+        var activeInput = phase == .racing ? input : DriverInput()
+        if phase == .racing { activeInput.cruise = cruiseLevel }
 
         let nearest = geometry.nearest(to: physics.position)
         let onRoad = nearest.distance <= geometry.halfWidth + 0.4

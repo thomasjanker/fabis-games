@@ -13,9 +13,10 @@ struct OffroadView: View {
     @State private var tilt = TiltSteering()
     @AppStorage(SteeringMode.storageKey) private var steeringMode: SteeringMode = .buttons
 
-    init(progress: PlayerProgress, onExit: @escaping () -> Void) {
+    init(car: CarSpec, land: OffroadLand, progress: PlayerProgress, onExit: @escaping () -> Void) {
         self.onExit = onExit
-        let game = OffroadGame()
+        let game = OffroadGame(car: car, land: land,
+                               hasParachute: progress.isUnlocked(.parachute), hasJet: progress.isUnlocked(.jet))
         game.onCoins = { progress.addCoins($0) }
         _game = State(initialValue: game)
     }
@@ -24,7 +25,7 @@ struct OffroadView: View {
         ZStack {
             RealityView { content in
                 content.camera = .virtual
-                if let environment = try? await ProceduralTextures.environment(for: .forest) {
+                if let environment = try? await ProceduralTextures.environment(for: game.land == .canyon ? .desert : .forest) {
                     content.environment = .skybox(environment)
                 }
                 await game.buildScene(in: content)
@@ -36,7 +37,7 @@ struct OffroadView: View {
                     Color.black.ignoresSafeArea()
                     VStack(spacing: 16) {
                         ProgressView().controlSize(.large).tint(.white)
-                        Text("Die Berge werden aufgebaut …")
+                        Text("\(game.land.name) wird aufgebaut …")
                             .font(.title3.bold())
                             .foregroundStyle(.white)
                     }
@@ -83,7 +84,7 @@ private struct OffroadHUD: View {
                     .accessibilityLabel("Zurück zum Menü")
 
                     HStack(spacing: 18) {
-                        stat("GIPFEL", "\(game.summitsReached.count)/\(game.summitsTotal)")
+                        stat(game.land.goalTitle, "\(game.goalsReached.count)/\(game.goalsTotal)")
                         stat("HÖHE", "\(game.altitude) m")
                         if !isCompact {
                             stat("ZEIT", RaceGame.format(game.displayTime))
@@ -103,7 +104,7 @@ private struct OffroadHUD: View {
                         TargetCompass(game: game)
                     }
                     if isCompact {
-                        Speedometer(speed: game.speedKmh, maxSpeed: 120)
+                        Speedometer(speed: game.speedKmh, maxSpeed: 160)
                             .frame(width: 100, height: 100)
                     }
                 }
@@ -119,8 +120,14 @@ private struct OffroadHUD: View {
                     }
                     Spacer()
                     if !isCompact {
-                        Speedometer(speed: game.speedKmh, maxSpeed: 120)
+                        Speedometer(speed: game.speedKmh, maxSpeed: 160)
                             .frame(width: 160, height: 160)
+                    }
+                    if game.hasJet {
+                        JetButton(game: game, scale: controlScale)
+                    }
+                    if game.hasParachute {
+                        ParachuteButton(game: game, scale: controlScale)
                     }
                     PedalControls(game: game, scale: controlScale)
                 }
@@ -129,8 +136,13 @@ private struct OffroadHUD: View {
             .padding(.vertical, isCompact ? 10 : 20)
 
             VStack(spacing: 12) {
-                if game.slideWarning > 0 && game.phase == .driving {
-                    SlideWarning(level: game.slideWarning)
+                if game.isNearEdge && game.phase == .driving {
+                    Label("Vorsicht, Abgrund!", systemImage: "exclamationmark.triangle.fill")
+                        .font(.headline.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .background(Color.orange.opacity(0.9), in: .capsule)
                 }
                 if let banner = game.banner {
                     Text(banner.text)
@@ -146,6 +158,7 @@ private struct OffroadHUD: View {
             }
             .padding(.top, isCompact ? 70 : 100)
             .animation(.spring(duration: 0.3), value: game.banner)
+            .animation(.easeOut(duration: 0.2), value: game.isNearEdge)
             .allowsHitTesting(false)
 
             if game.phase == .finished {
@@ -159,6 +172,69 @@ private struct OffroadHUD: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title).font(.caption2.bold()).foregroundStyle(.white.opacity(0.7))
             Text(value).font(.title2.bold()).monospacedDigit()
+        }
+    }
+}
+
+/// Hold to fire the jet; the ring shows how much fuel is left.
+private struct JetButton: View {
+    let game: OffroadGame
+    var scale: CGFloat = 1
+
+    var body: some View {
+        HoldButton(onChange: { game.jetHeld = $0 }) { _ in
+            ZStack {
+                Circle().fill(game.isJetBurning ? Color.orange : Color.red.opacity(game.jetFuel > 0.05 ? 0.8 : 0.35))
+                Circle()
+                    .trim(from: 0, to: CGFloat(game.jetFuel))
+                    .stroke(.white, style: StrokeStyle(lineWidth: 5 * scale, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(4 * scale)
+                VStack(spacing: 2) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 30 * scale, weight: .heavy))
+                    Text("DÜSE")
+                        .font(.system(size: 13 * scale, weight: .black, design: .rounded))
+                }
+                .foregroundStyle(.white)
+            }
+            .frame(width: 100 * scale, height: 100 * scale)
+        }
+        .accessibilityLabel("Düsenantrieb")
+        .accessibilityValue("\(Int(game.jetFuel * 100)) Prozent")
+    }
+}
+
+/// Opens the parachute; lights up and pulses while the car is falling.
+private struct ParachuteButton: View {
+    let game: OffroadGame
+    var scale: CGFloat = 1
+    @State private var pulse = false
+
+    var body: some View {
+        let ready = game.canOpenParachute
+        Button(action: game.openParachute) {
+            VStack(spacing: 4) {
+                Image(systemName: "umbrella.fill")
+                    .font(.system(size: 32 * scale, weight: .heavy))
+                Text("FALLSCHIRM")
+                    .font(.system(size: 11 * scale, weight: .black, design: .rounded))
+            }
+            .foregroundStyle(.white)
+            .frame(width: 100 * scale, height: 100 * scale)
+            .background(ready ? Color.red.opacity(0.9) : (game.isParachuteOpen ? Color.green.opacity(0.7) : Color.black.opacity(0.35)), in: .circle)
+            .overlay(Circle().strokeBorder(.white.opacity(ready ? 1 : 0.5), lineWidth: ready ? 4 : 3))
+            .scaleEffect(ready && pulse ? 1.12 : 1)
+        }
+        .buttonStyle(.plain)
+        .disabled(!ready)
+        .accessibilityLabel("Fallschirm öffnen")
+        .onChange(of: ready) { _, isReady in
+            if isReady {
+                withAnimation(.easeInOut(duration: 0.35).repeatForever(autoreverses: true)) { pulse = true }
+            } else {
+                withAnimation(.easeOut(duration: 0.15)) { pulse = false }
+            }
         }
     }
 }
@@ -184,29 +260,7 @@ private struct TargetCompass: View {
         .padding(.vertical, 8)
         .background(.black.opacity(0.45), in: .rect(cornerRadius: 14))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Nächster Gipfel: \(game.targetName), \(game.targetDistance) Meter")
-    }
-}
-
-/// Red warning with a bar that fills up while the car slides on steep rock.
-private struct SlideWarning: View {
-    let level: Float
-
-    var body: some View {
-        VStack(spacing: 6) {
-            Label("Zu steil – du rutschst!", systemImage: "exclamationmark.triangle.fill")
-                .font(.headline.bold())
-            Capsule()
-                .fill(.white.opacity(0.3))
-                .frame(width: 220, height: 10)
-                .overlay(alignment: .leading) {
-                    Capsule().fill(.yellow).frame(width: 220 * CGFloat(min(level, 1)), height: 10)
-                }
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .background(Color.red.opacity(0.8), in: .rect(cornerRadius: 16))
+        .accessibilityLabel("Nächstes Ziel: \(game.targetName), \(game.targetDistance) Meter")
     }
 }
 
@@ -216,15 +270,15 @@ private struct OffroadResultView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "mountain.2.fill")
+            Image(systemName: game.land.systemImage)
                 .font(.system(size: 44))
-            Text("Alle Gipfel geschafft!")
+            Text("Alles geschafft!")
                 .font(.system(size: 38, weight: .black, design: .rounded))
             CoinLabel(amount: game.coinsEarned, prefix: "+")
                 .font(.title.bold())
             VStack(spacing: 4) {
                 HStack { Text("Zeit"); Spacer(); Text(RaceGame.format(game.displayTime)).bold().monospacedDigit() }
-                HStack { Text("Explosionen"); Spacer(); Text("\(game.explosions)").bold() }
+                HStack { Text("Unfälle"); Spacer(); Text("\(game.crashes)").bold() }
             }
             .font(.title3)
             .frame(width: 260)

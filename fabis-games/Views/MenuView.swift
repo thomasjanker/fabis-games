@@ -5,31 +5,13 @@
 
 import SwiftUI
 
-/// Rally on a track, or free off-road driving through the mountains.
-enum RallyMode: String, CaseIterable, Identifiable {
-    case rally
-    case offroad
-
-    static let storageKey = "rallyMode"
-
-    var id: String { rawValue }
-    var title: String { self == .rally ? "Rallye" : "Offroad" }
-    var systemImage: String { self == .rally ? "flag.checkered" : "mountain.2.fill" }
-}
-
 /// Start screen: choose a car and a track.
 struct MenuView: View {
     let progress: PlayerProgress
     @Binding var selectedCar: CarSpec
     @Binding var selectedTrack: TrackSpec
     let onStart: () -> Void
-    let onStartOffroad: () -> Void
     let onBack: () -> Void
-
-    @AppStorage(RallyMode.storageKey) private var mode: RallyMode = .rally
-    private var isOffroad: Bool { mode == .offroad }
-    /// The car shown on the left: the chosen rally car or the off-road vehicle.
-    private var shownCar: CarSpec { isOffroad ? .offroader : selectedCar }
 
     @AppStorage(SteeringMode.storageKey) private var steeringMode: SteeringMode = .buttons
     @AppStorage(ObstacleSetting.rallyKey) private var obstacles: ObstacleSetting = .on
@@ -61,23 +43,20 @@ struct MenuView: View {
         VStack(spacing: isCompact ? 6 : 12) {
             HStack(spacing: 12) {
                 BackToHubButton(isCompact: isCompact, action: onBack)
-                Text(isOffroad ? "FABIS OFFROAD" : "FABIS RALLYE")
+                Text("FABIS RALLYE")
                     .font(.system(size: isCompact ? 22 : 34, weight: .black, design: .rounded))
                     .italic()
                     .foregroundStyle(
                         LinearGradient(colors: [.yellow, .orange], startPoint: .leading, endPoint: .trailing)
                     )
                 Spacer(minLength: 8)
-                if !isOffroad {
-                    jumpShop
-                }
+                jumpShop
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             ZStack {
-                CarPreviewView(car: shownCar)
-                    .id(shownCar.id)
-                if !isOffroad && !progress.isUnlocked(selectedCar) {
+                CarPreviewView(car: selectedCar)
+                if !progress.isUnlocked(selectedCar) {
                     VStack {
                         LockedBadge(price: selectedCar.price)
                             .font(isCompact ? .headline : .title3.bold())
@@ -85,12 +64,10 @@ struct MenuView: View {
                         Spacer()
                     }
                 }
-                if !isOffroad {
-                    HStack {
-                        arrowButton("chevron.left", label: "Vorheriges Auto") { switchCar(by: -1) }
-                        Spacer()
-                        arrowButton("chevron.right", label: "Nächstes Auto") { switchCar(by: 1) }
-                    }
+                HStack {
+                    arrowButton("chevron.left", label: "Vorheriges Auto") { switchCar(by: -1) }
+                    Spacer()
+                    arrowButton("chevron.right", label: "Nächstes Auto") { switchCar(by: 1) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -98,19 +75,19 @@ struct MenuView: View {
 
             HStack(alignment: .center, spacing: isCompact ? 12 : 20) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(shownCar.name)
+                    Text(selectedCar.name)
                         .font(isCompact ? .headline : .title.bold())
-                    Text(shownCar.tagline)
+                    Text(selectedCar.tagline)
                         .font(isCompact ? .caption : .subheadline)
                         .foregroundStyle(.secondary)
                 }
                 .frame(minWidth: isCompact ? 120 : 180, alignment: .leading)
 
                 VStack(spacing: isCompact ? 3 : 6) {
-                    StatBar(title: "Tempo", value: shownCar.speedRating, isCompact: isCompact)
-                    StatBar(title: "Beschleunigung", value: shownCar.accelerationRating, isCompact: isCompact)
-                    StatBar(title: "Kurven", value: shownCar.handlingRating, isCompact: isCompact)
-                    StatBar(title: "Gelände", value: shownCar.offroadRating, isCompact: isCompact)
+                    StatBar(title: "Tempo", value: selectedCar.speedRating, isCompact: isCompact)
+                    StatBar(title: "Beschleunigung", value: selectedCar.accelerationRating, isCompact: isCompact)
+                    StatBar(title: "Kurven", value: selectedCar.handlingRating, isCompact: isCompact)
+                    StatBar(title: "Gelände", value: selectedCar.offroadRating, isCompact: isCompact)
                 }
             }
             .foregroundStyle(.white)
@@ -174,7 +151,7 @@ struct MenuView: View {
     private var trackSelection: some View {
         VStack(alignment: .leading, spacing: isCompact ? 8 : 12) {
             HStack {
-                Text(isOffroad ? "Bergland" : "Strecke")
+                Text("Strecke")
                     .font(isCompact ? .headline : .title2.bold())
                 Spacer()
                 WalletBadge(coins: progress.coins, isCompact: isCompact)
@@ -184,31 +161,22 @@ struct MenuView: View {
             // Scrolls if the screen is too small; the start button below always stays visible.
             ScrollView {
                 VStack(alignment: .leading, spacing: isCompact ? 8 : 12) {
-                    OptionPicker(title: "Modus", options: RallyMode.allCases, selection: $mode, isCompact: isCompact) {
-                        ($0.title, $0.systemImage)
-                    }
-                    if isOffroad {
-                        offroadRules
-                    } else {
-                        ForEach(TrackSpec.all) { track in
-                            Button {
-                                selectedTrack = track
-                            } label: {
-                                TrackCard(track: track, isSelected: track == selectedTrack,
-                                          isLocked: !progress.isUnlocked(track), isCompact: isCompact)
-                            }
-                            .buttonStyle(.plain)
+                    ForEach(TrackSpec.all) { track in
+                        Button {
+                            selectedTrack = track
+                        } label: {
+                            TrackCard(track: track, isSelected: track == selectedTrack,
+                                      isLocked: !progress.isUnlocked(track), isCompact: isCompact)
                         }
+                        .buttonStyle(.plain)
                     }
                     steeringPicker
                         .padding(.top, isCompact ? 0 : 8)
-                    if !isOffroad {
-                        OptionPicker(title: "Tiere", options: ObstacleSetting.allCases, selection: $obstacles, isCompact: isCompact) {
-                            ($0.title, $0.systemImage)
-                        }
+                    OptionPicker(title: "Tiere", options: ObstacleSetting.allCases, selection: $obstacles, isCompact: isCompact) {
+                        ($0.title, $0.systemImage)
                     }
+                    .padding(.bottom, 2)
                 }
-                .padding(.bottom, 2)
             }
             .scrollBounceBehavior(.basedOnSize)
 
@@ -223,36 +191,10 @@ struct MenuView: View {
         }
     }
 
-    /// What to do in the mountains.
-    private var offroadRules: some View {
-        VStack(alignment: .leading, spacing: isCompact ? 6 : 10) {
-            rule("mountain.2.fill", "Fahr auf alle 5 Gipfel – jeder Gipfel bringt +\(OffroadGame.summitBonus) Münzen.")
-            rule("centsign.circle.fill", "Die Münzen zeigen dir den Weg nach oben.")
-            rule("exclamationmark.triangle.fill", "Auf grauem Fels ist es zu steil: Da rutschst du ab.")
-            rule("flame.fill", "Rutschst du zu lange, explodiert dein Auto!")
-        }
-        .padding(isCompact ? 8 : 12)
-        .background(Color(red: 0.2, green: 0.45, blue: 0.15).opacity(0.6), in: .rect(cornerRadius: 16))
-    }
-
-    private func rule(_ symbol: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: symbol)
-                .frame(width: 24)
-                .foregroundStyle(.yellow)
-            Text(text)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(isCompact ? .caption : .subheadline)
-        .foregroundStyle(.white)
-    }
-
     /// Starts the race, or offers to buy the selected car or track first.
     @ViewBuilder
     private var actionButton: some View {
-        if isOffroad {
-            StartButton(isCompact: isCompact, action: onStartOffroad)
-        } else if !progress.isUnlocked(selectedCar) {
+        if !progress.isUnlocked(selectedCar) {
             PurchaseButton(title: "Auto kaufen", price: selectedCar.price, coins: progress.coins, isCompact: isCompact) {
                 progress.buy(selectedCar)
             }
@@ -318,5 +260,5 @@ private struct TrackCard: View {
 }
 
 #Preview(traits: .landscapeLeft) {
-    MenuView(progress: PlayerProgress(), selectedCar: .constant(CarSpec.all[0]), selectedTrack: .constant(TrackSpec.all[0]), onStart: {}, onStartOffroad: {}, onBack: {})
+    MenuView(progress: PlayerProgress(), selectedCar: .constant(CarSpec.all[0]), selectedTrack: .constant(TrackSpec.all[0]), onStart: {}, onBack: {})
 }

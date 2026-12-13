@@ -13,6 +13,9 @@ enum AnimalKind: CaseIterable {
     case boar
     case camel
     case moose
+    case cow
+    case goat
+    case crab
 
     /// The animals living in a landscape.
     static func kinds(for theme: TrackTheme) -> [AnimalKind] {
@@ -30,6 +33,9 @@ enum AnimalKind: CaseIterable {
         case .boar: 0.7
         case .camel: 1.1
         case .moose: 1.2
+        case .cow: 1.2
+        case .goat: 0.6
+        case .crab: 0.5
         }
     }
 
@@ -40,6 +46,9 @@ enum AnimalKind: CaseIterable {
         case .boar: 1.9
         case .camel: 1.2
         case .moose: 1.3
+        case .cow: 0.9
+        case .goat: 1.5
+        case .crab: 1.1
         }
     }
 }
@@ -105,6 +114,15 @@ enum AnimalFactory {
         case .moose:
             Shape(bodyLength: 1.9, bodyHeight: 0.9, bodyWidth: 0.72, legLength: 1.1, legThickness: 0.14,
                   neckLength: 0.55, neckTilt: 0.9, headLength: 0.6, fur: [0.28, 0.2, 0.14], dark: [0.15, 0.11, 0.08])
+        case .cow:
+            Shape(bodyLength: 1.8, bodyHeight: 0.85, bodyWidth: 0.75, legLength: 0.75, legThickness: 0.15,
+                  neckLength: 0.35, neckTilt: 1.0, headLength: 0.5, fur: [0.95, 0.94, 0.9], dark: [0.1, 0.09, 0.09])
+        case .goat:
+            Shape(bodyLength: 0.85, bodyHeight: 0.42, bodyWidth: 0.36, legLength: 0.5, legThickness: 0.07,
+                  neckLength: 0.35, neckTilt: 0.5, headLength: 0.28, fur: [0.88, 0.86, 0.82], dark: [0.35, 0.3, 0.26])
+        case .crab:
+            Shape(bodyLength: 0.55, bodyHeight: 0.25, bodyWidth: 0.85, legLength: 0.22, legThickness: 0.07,
+                  neckLength: 0.01, neckTilt: 0, headLength: 0.12, fur: [0.9, 0.25, 0.1], dark: [0.55, 0.1, 0.05])
         }
     }
 
@@ -184,6 +202,35 @@ enum AnimalFactory {
                 let antler = box([0.6, 0.06, 0.35], corner: 0.03, bone, at: neckTop + [side * 0.38, s.headLength * 0.45, -0.05])
                 antler.orientation = simd_quatf(angle: side * 0.3, axis: [0, 0, 1])
                 root.addChild(antler)
+            }
+        case .cow:
+            // Black spots, small horns and a pink udder.
+            let spot = TrackFactory.colorMaterial([0.08, 0.07, 0.07], roughness: 0.9)
+            for (x, y, z, w) in [(1, 0.1, 0.3, 0.5), (-1, -0.05, -0.35, 0.6), (1, -0.1, -0.5, 0.35), (-1, 0.15, 0.45, 0.4)] as [(Float, Float, Float, Float)] {
+                root.addChild(box([0.02, w * 0.7, w], corner: 0.01, spot, at: [x * (s.bodyWidth / 2 + 0.005), bodyY + y, z]))
+            }
+            root.addChild(box([s.bodyWidth * 0.9, 0.02, 0.5], corner: 0.01, spot, at: [0, bodyY + s.bodyHeight / 2 + 0.005, -0.2]))
+            root.addChild(box([0.3, 0.14, 0.3], corner: 0.06, TrackFactory.colorMaterial([0.95, 0.65, 0.65], roughness: 0.7),
+                              at: [0, s.legLength - 0.02, -s.bodyLength * 0.2]))
+            for side: Float in [-1, 1] {
+                head.addChild(box([0.18, 0.05, 0.05], corner: 0.02, bone, at: [side * 0.22, s.headLength * 0.32, 0.05]))
+            }
+        case .goat:
+            // Curved horns and a little beard.
+            for side: Float in [-1, 1] {
+                let horn = box([0.04, 0.25, 0.05], corner: 0.015, TrackFactory.colorMaterial([0.4, 0.35, 0.3], roughness: 0.7),
+                               at: [side * 0.07, s.headLength * 0.4, -0.05])
+                horn.orientation = simd_quatf(angle: -0.6, axis: [1, 0, 0])
+                head.addChild(horn)
+            }
+            head.addChild(box([0.05, 0.14, 0.05], corner: 0.02, fur, at: [0, -s.headLength * 0.4, s.headLength * 0.55]))
+        case .crab:
+            // Two big claws in front and eyes on stalks.
+            for side: Float in [-1, 1] {
+                root.addChild(box([0.22, 0.16, 0.3], corner: 0.06, fur, at: [side * 0.42, bodyY, s.bodyLength / 2 + 0.15]))
+                root.addChild(box([0.03, 0.14, 0.03], corner: 0.01, fur, at: [side * 0.1, bodyY + 0.18, s.bodyLength / 2 - 0.05]))
+                root.addChild(box([0.07, 0.07, 0.07], corner: 0.03, TrackFactory.colorMaterial([0.02, 0.02, 0.02], roughness: 0.2),
+                                  at: [side * 0.1, bodyY + 0.27, s.bodyLength / 2 - 0.05]))
             }
         }
 

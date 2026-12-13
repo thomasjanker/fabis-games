@@ -10,9 +10,14 @@ import SwiftUI
 /// A game that is driven with the steering controls and pedals.
 protocol DriverInputReceiver: AnyObject {
     var input: DriverInput { get set }
+    /// Position of the cruise control slider, 0 (off) … 1 (top speed).
+    var cruiseLevel: Float { get set }
+    var topSpeedKmh: Float { get }
 }
 
-extension RaceGame: DriverInputReceiver {}
+extension RaceGame: DriverInputReceiver {
+    var topSpeedKmh: Float { car.topSpeedKmh }
+}
 
 /// A control that reports when a finger touches it and when it lets go.
 /// Several of them can be held at the same time (e.g. gas and steering).
@@ -200,7 +205,12 @@ struct PedalControls: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 14) {
-            HoldButton(onChange: { game.input.brake = $0 }) { pressed in
+            CruiseSlider(game: game, scale: scale)
+            HoldButton(onChange: { pressed in
+                game.input.brake = pressed
+                // Braking switches the cruise control off.
+                if pressed { game.cruiseLevel = 0 }
+            }) { pressed in
                 pedal(title: "BREMSE", systemImage: "arrow.down", color: .red, pressed: pressed)
                     .frame(width: 92 * scale, height: 110 * scale)
             }
@@ -225,6 +235,72 @@ struct PedalControls: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(color.opacity(pressed ? 0.85 : 0.5), in: .rect(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.6), lineWidth: 3))
+    }
+}
+
+/// Cruise control: slide it up and the car keeps that speed by itself.
+struct CruiseSlider: View {
+    let game: any DriverInputReceiver
+    var scale: CGFloat = 1
+
+    var body: some View {
+        let level = CGFloat(game.cruiseLevel)
+        let kmh = Int((game.cruiseLevel * game.topSpeedKmh).rounded())
+        VStack(spacing: 4 * scale) {
+            Text(level > 0 ? "\(kmh)" : "AUS")
+                .font(.system(size: 15 * scale, weight: .black, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(level > 0 ? .cyan : .white.opacity(0.7))
+            GeometryReader { proxy in
+                let height = proxy.size.height
+                let thumb = 30 * scale
+                ZStack(alignment: .bottom) {
+                    Capsule().fill(.black.opacity(0.4))
+                    Capsule()
+                        .fill(LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom))
+                        .frame(height: thumb + level * (height - thumb))
+                        .opacity(level > 0 ? 0.85 : 0)
+                    RoundedRectangle(cornerRadius: 8 * scale)
+                        .fill(.white)
+                        .overlay {
+                            VStack(spacing: 3 * scale) {
+                                ForEach(0..<3, id: \.self) { _ in
+                                    Capsule().fill(.gray).frame(width: 22 * scale, height: 2 * scale)
+                                }
+                            }
+                        }
+                        .frame(height: thumb)
+                        .padding(.horizontal, 4 * scale)
+                        .offset(y: -level * (height - thumb))
+                        .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
+                }
+                .overlay(Capsule().strokeBorder(.white.opacity(0.6), lineWidth: 3))
+                .contentShape(.rect)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            let fraction = 1 - (value.location.y - thumb / 2) / (height - thumb)
+                            let clamped = Float(min(max(fraction, 0), 1))
+                            // Snap to "off" near the bottom.
+                            game.cruiseLevel = clamped < 0.06 ? 0 : clamped
+                        }
+                )
+            }
+            Text("TEMPO")
+                .font(.system(size: 12 * scale, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+        }
+        .frame(width: 58 * scale, height: 160 * scale)
+        .accessibilityElement()
+        .accessibilityLabel("Fahrtregler")
+        .accessibilityValue(level > 0 ? "\(kmh) Kilometer pro Stunde" : "Aus")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: game.cruiseLevel = min(game.cruiseLevel + 0.1, 1)
+            case .decrement: game.cruiseLevel = game.cruiseLevel <= 0.1 ? 0 : game.cruiseLevel - 0.1
+            @unknown default: break
+            }
+        }
     }
 }
 

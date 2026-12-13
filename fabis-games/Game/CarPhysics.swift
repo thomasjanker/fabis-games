@@ -15,6 +15,8 @@ struct DriverInput {
     var steerRight = false
     /// Continuous steering from the steering wheel or tilting, -1 … 1. Overrides the buttons when set.
     var analogSteering: Float?
+    /// Cruise control as a fraction of the top speed (0 = off): the engine keeps this speed by itself.
+    var cruise: Float = 0
 
     /// -1 (left) … 1 (right).
     var steering: Float {
@@ -78,9 +80,11 @@ struct CarPhysics {
         var vl = dot(velocity, right)
         let previousForward = vf
         let topSpeed = spec.topSpeed * surface.speedFactor
+        // Cruise control accelerates by itself until the chosen speed is reached.
+        let throttle = input.throttle || (input.cruise > 0 && vf < input.cruise * spec.topSpeed - 0.3)
 
         // Engine.
-        if input.throttle, vf < topSpeed {
+        if throttle, vf < topSpeed {
             let ratio = max(vf, 0) / topSpeed
             vf += spec.acceleration * (1 - ratio * ratio) * dt
         }
@@ -94,7 +98,7 @@ struct CarPhysics {
         }
         // Rolling resistance, air drag and engine braking.
         vf -= vf * (0.08 + surface.drag) * dt
-        if !input.throttle && !input.brake {
+        if !throttle && !input.brake {
             vf -= min(abs(vf), 1.5 * dt) * (vf > 0 ? 1 : -1)
         }
         // Too fast for the surface (e.g. driving into the grass).

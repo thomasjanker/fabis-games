@@ -12,6 +12,10 @@ enum CarBodyStyle: Hashable {
     case coupe
     /// High off-road vehicle with big tyres, only used in the off-road mode.
     case jeep
+    /// Light open buggy with a roll cage.
+    case buggy
+    /// Pick-up truck on giant wheels.
+    case monster
 }
 
 /// Describes a selectable rally car: its look and its driving characteristics.
@@ -61,6 +65,44 @@ struct CarSpec: Identifiable, Hashable {
         offroad: 1,
         price: 0
     )
+
+    /// All vehicles for the off-road mode.
+    static let offroadCars: [CarSpec] = [
+        offroader,
+        CarSpec(
+            id: "duenenfloh",
+            name: "Dünenfloh",
+            tagline: "Flinker Buggy für Sand und Sprünge",
+            bodyStyle: .buggy,
+            paint: UIColor(red: 0.98, green: 0.75, blue: 0.05, alpha: 1),
+            stripe: UIColor(red: 0.1, green: 0.3, blue: 0.85, alpha: 1),
+            number: 9,
+            topSpeedKmh: 150,
+            acceleration: 11,
+            grip: 5.5,
+            steering: 2.1,
+            offroad: 0.85,
+            price: 300
+        ),
+        CarSpec(
+            id: "riesenrad",
+            name: "Monster-Truck",
+            tagline: "Riesenräder – übersteht auch harte Landungen",
+            bodyStyle: .monster,
+            paint: UIColor(red: 0.55, green: 0.1, blue: 0.75, alpha: 1),
+            stripe: UIColor(red: 1, green: 0.45, blue: 0.0, alpha: 1),
+            number: 13,
+            topSpeedKmh: 120,
+            acceleration: 10,
+            grip: 8,
+            steering: 1.5,
+            offroad: 1,
+            price: 600
+        ),
+    ]
+
+    /// Landing faster than this (m/s downwards) wrecks the vehicle.
+    var crashSpeed: Float { bodyStyle == .monster ? 23 : 17 }
 
     static let all: [CarSpec] = [
         CarSpec(
