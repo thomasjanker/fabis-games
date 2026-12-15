@@ -14,6 +14,7 @@ enum GameKind: String, CaseIterable, Identifiable {
     case snowboard
     case pizza
     case island
+    case crash
 
     var id: String { rawValue }
 
@@ -26,6 +27,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .snowboard: "Snowboard"
         case .pizza: "Pizzaladen"
         case .island: "Insel"
+        case .crash: "Crashtest"
         }
     }
 
@@ -38,6 +40,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .snowboard: "+10 Münzen pro Rampe"
         case .pizza: "+10 Münzen pro Pizza"
         case .island: "Immer weiter übers Meer"
+        case .crash: "Alle 6 Autos"
         }
     }
 
@@ -50,6 +53,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .snowboard: "Rase den Berg hinunter und spring über Rampen"
         case .pizza: "Bring die Pizzen vom Ofen zu den Kunden"
         case .island: "Fäll Bäume und bau ein Boot zur nächsten Insel"
+        case .crash: "Stell Hindernisse auf und rase gegen die Wand"
         }
     }
 
@@ -62,6 +66,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .snowboard: "figure.snowboarding"
         case .pizza: "fork.knife"
         case .island: "sailboat.fill"
+        case .crash: "car.side.rear.and.collision.and.car.side.front"
         }
     }
 
@@ -74,6 +79,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         case .snowboard: [Color(red: 0.3, green: 0.75, blue: 0.85), Color(red: 0.1, green: 0.4, blue: 0.6)]
         case .pizza: [Color(red: 0.95, green: 0.7, blue: 0.15), Color(red: 0.8, green: 0.25, blue: 0.1)]
         case .island: [Color(red: 0.1, green: 0.7, blue: 0.65), Color(red: 0.05, green: 0.35, blue: 0.5)]
+        case .crash: [Color(red: 0.95, green: 0.8, blue: 0.1), Color(red: 0.35, green: 0.35, blue: 0.38)]
         }
     }
 }

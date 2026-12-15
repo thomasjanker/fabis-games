@@ -46,6 +46,16 @@ enum CarFactory {
         let cabinOffset: Float
     }
 
+    /// Names of the main body and the glass cabin, so the crash test can dent them.
+    static let shellName = "shell"
+    static let cabinName = "cabin"
+
+    /// Outer size of a car (width, height, length) with its feet at y = 0.
+    static func size(of style: CarBodyStyle) -> SIMD3<Float> {
+        let p = proportions(for: style)
+        return [p.width + (style == .monster ? 0.9 : 0.3), p.clearance + p.bodyHeight + p.cabinHeight, p.length + 0.3]
+    }
+
     private static func proportions(for style: CarBodyStyle) -> Proportions {
         switch style {
         case .hatchback:
@@ -88,12 +98,16 @@ enum CarFactory {
         let halfWidth = p.width / 2
 
         // Main body.
-        body.addChild(box([p.width, p.bodyHeight, p.length], corner: 0.16, paint, at: [0, bodyBottom + p.bodyHeight / 2, 0]))
+        let shell = box([p.width, p.bodyHeight, p.length], corner: 0.16, paint, at: [0, bodyBottom + p.bodyHeight / 2, 0])
+        shell.name = shellName
+        body.addChild(shell)
 
         // Glass cabin with painted roof and pillars: looks like windows all around.
         let cabinY = bodyTop + p.cabinHeight / 2 - 0.03
         if spec.bodyStyle != .buggy {
-            body.addChild(box([p.width * 0.86, p.cabinHeight, p.cabinLength], corner: 0.14, glass, at: [0, cabinY, p.cabinOffset]))
+            let cabin = box([p.width * 0.86, p.cabinHeight, p.cabinLength], corner: 0.14, glass, at: [0, cabinY, p.cabinOffset])
+            cabin.name = cabinName
+            body.addChild(cabin)
             body.addChild(box([p.width * 0.84, 0.07, p.cabinLength * 0.82], corner: 0.03, paint, at: [0, bodyTop + p.cabinHeight - 0.02, p.cabinOffset]))
             body.addChild(box([p.width * 0.875, p.cabinHeight * 0.9, 0.14], corner: 0.03, paint, at: [0, cabinY, p.cabinOffset + 0.1]))
             body.addChild(box([p.width * 0.875, p.cabinHeight * 0.9, 0.12], corner: 0.03, paint,

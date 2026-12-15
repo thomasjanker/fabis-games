@@ -1,10 +1,10 @@
 <img src="docs/images/icon.png" width="128" align="right" alt="App-Icon">
 
-# Fabis Spiele 🏁✈️🤺🏂🍕
+# Fabis Spiele 🏁⛰️✈️🤺🏂🍕⛵️💥
 
 Eine Spielesammlung für iPhone und iPad, gebaut mit **SwiftUI** und **RealityKit**.
-Auf dem Startbildschirm wählst du das Spiel – **Rallye**, **Stuntflug**, **Fechten**, **Snowboard** oder **Pizzaladen**.
-Die Münzen aus allen Spielen landen in einer gemeinsamen Spardose. Damit kaufst du neue Autos, Strecken, Flugzeuge und Parcours – und Extras wie den **Sprung** fürs Auto oder **Düsen** fürs Flugzeug.
+Auf dem Startbildschirm wählst du eines von acht Spielen – **Rallye**, **Offroad**, **Stuntflug**, **Fechten**, **Snowboard**, **Pizzaladen**, **Insel** oder **Crashtest**.
+Die Münzen aus allen Spielen landen in einer gemeinsamen Spardose. Damit kaufst du neue Autos, Strecken, Gelände, Flugzeuge und Parcours – und Extras wie den **Sprung** fürs Auto, **Düsen** fürs Flugzeug oder den **Fallschirm** im Offroad.
 
 ![Startbildschirm mit Spieleauswahl](docs/images/hub.jpg)
 
@@ -54,18 +54,48 @@ Im Rallye-Menü oben rechts kann man einmalig den **Sprung für 150 Münzen** ka
 
 Rechts unten sind **Gas** und **Bremse** (im Stand fährt das Auto rückwärts) und – wenn gekauft – der **Sprung**.
 
-### Offroad-Modus ⛰️
+Daneben sitzt der **Fahrtregler** („TEMPO“): Schiebst du ihn hoch, hält das Auto die eingestellte Geschwindigkeit von selbst. Ein Tritt auf die Bremse stellt ihn wieder auf 0. Den Fahrtregler gibt es überall, wo es ein Gaspedal gibt – also auch im Offroad und im Crashtest.
 
-Im Rallye-Menü kannst du oben zwischen **Rallye** und **Offroad** wählen. Im Offroad-Modus fährst du mit dem Geländewagen **Bergziege 4x4** frei durch eine Sommerlandschaft mit Wiesen, Blumen, Wäldern und fünf steilen Bergen.
+---
 
-![Mit der Bergziege den Hang hinauf](docs/images/offroad-berg.jpg)
+## ⛰️ Offroad
 
-- Fahr auf alle **5 Gipfel** (Kuhalm, Adlerhorst, Großer Zacken, Felsnase, Donnerkopf) – jeder Gipfel bringt **+25 Münzen**. Ein Pfeil oben rechts zeigt zum nächsten Gipfel.
+Mit einem Geländewagen fährst du frei durch die Natur – die Berge hinauf, über Klippen und durch Dünen. Fünf Ziele warten in jedem Gelände.
+
+![Auf Stein den Berg hinauf](docs/images/offroad-fels.jpg)
+
+### So geht's
+
+- Fahr zu allen **5 Zielen** (Gipfel, Schatzkisten oder Fahnen) – jedes bringt **+25 Münzen**. Ein Pfeil oben rechts zeigt zum nächsten.
 - **Münzen** (+5) liegen auf den Wegen, auf denen man hochkommt.
-- Grüne Hänge schafft der Geländewagen – bis gut 30° steil. Auf **grauem Fels** ist es zu steil: Die Reifen rutschen, Gas und Bremse helfen nicht mehr.
-- Rutschst du zu lange (oder landest zu hart), **explodiert** das Auto. Danach geht es an einer sicheren Stelle kurz davor weiter – Münzen kostet das nicht.
+- Auf grauem **Stein** kannst du fahren, auch richtig steil. Aber es gibt senkrechte **Felswände**: Von unten kommst du nicht hoch – und wer oben über die Kante fährt, fällt hinunter. Ist der Sturz zu tief, **explodiert** das Auto („BUMM! Abgestürzt!“) und es geht kurz davor weiter.
+- Auf jeden Tafelberg führt eine schmale **Rampe** mit Abgrund links und rechts. „Vorsicht, Abgrund!“ warnt dich vor Kanten.
+- Statt Bäumen laufen **Tiere** herum: Kühe, Ziegen und Rehe im Bergland, Krabben am Strand, Kamele im Canyon. Fährst du sie an, springen sie weg.
 
-![BUMM – abgerutscht!](docs/images/offroad-explosion.jpg)
+### Autos und Gelände
+
+| Auto | Preis | Besonderheit |
+| --- | --- | --- |
+| 🚙 Bergziege 4x4 | gratis | Geländewagen mit Lichtleiste und Schnorchel |
+| 🏎️ Dünenfloh | 300 | flinker, offener Buggy mit Fahrer im Helm |
+| 🛻 Monster-Truck | 600 | Riesenräder – übersteht auch harte Landungen |
+
+| Gelände | Preis | Ziele |
+| --- | --- | --- |
+| Bergland | gratis | 5 Gipfel bis gut 150 m hoch, Felstürme und Almwiesen |
+| Strand-Insel | 300 | 5 Schatzkisten, Dünen, Klippen, Leuchtturm – und rundherum das Meer („PLATSCH!“) |
+| Wüsten-Canyon | 500 | 5 Fahnen auf roten Tafelbergen und in einer tiefen Schlucht |
+
+![Mit dem Monster-Truck über die Strand-Insel](docs/images/offroad-strand.jpg)
+
+### Extras
+
+| Extra | Preis | Wirkung |
+| --- | --- | --- |
+| ☂️ Fallschirm | 400 | Beim Sturz auf **FALLSCHIRM** drücken – du schwebst sanft hinunter und kannst dabei lenken. Am Boden löst er sich in Luft auf. |
+| 🔥 Düsenantrieb | 700 | **DÜSE** gedrückt halten: Feuer aus dem Heck, viel schneller und weiter fliegen. Der Tank reicht 4 Sekunden und lädt sich wieder auf. |
+
+![Mit dem Fallschirm vom roten Turm](docs/images/offroad-fallschirm.jpg)
 
 ---
 
@@ -201,6 +231,76 @@ Im Menü kannst du deinen Laden ausbauen – jedes Extra wird einmal gekauft und
 
 ---
 
+## ⛵️ Insel
+
+Du bist auf einer kleinen Insel. Sammle Rohstoffe, bau damit Brett für Brett ein Fahrzeug und fahr zur nächsten Insel – die immer weiter weg ist. Mit der Zeit wird alles moderner, bis du schließlich **zum Mond** fliegst!
+
+![Holz zur Werft bringen](docs/images/insel-holz.jpg)
+
+### So geht's
+
+- Lauf mit dem Joystick zu einem Baum, Fels oder Kristall und drück **HACKEN** (bzw. **ABBAUEN** / **SAMMELN**) – nach 3 Schlägen ist er weg und du trägst die Beute auf dem Rücken.
+- Bring alles zur **Werft** am Strand: Dort entsteht das Fahrzeug Teil für Teil.
+- Ist es fertig, drück **ABLEGEN** und fahr zur nächsten Insel – **+10 Münzen × Inselnummer**.
+- Vorsicht: Ein **halb fertiges** Fahrzeug kommt nur so weit, wie es gebaut ist, und **versinkt** dann („Blubb!“). Du schwimmst zurück, die Teile sind weg.
+- Gefällte Bäume, Felsen und Kristalle wachsen nach – du sitzt nie fest. Die weiteste Insel wird als Rekord gespeichert.
+
+### Die Zeitalter
+
+| Inseln | Rohstoff | Fahrzeug |
+| --- | --- | --- |
+| 1–4 | 🌳 Holz (Bäume fällen) | Ruderboot mit Segel |
+| 5–9 | ⛏️ Metall (Erzfelsen abbauen) | Dampfschiff mit qualmendem Schornstein |
+| 10–14 | ⚡️ Energie (leuchtende Kristalle) | schnelle weiße Yacht |
+| 15 | ⚡️ Energie | **Rakete** – Start zum Mond! 🌕 (+500 Münzen) |
+
+![Mit dem Dampfschiff zur Metall-Insel](docs/images/insel-dampfschiff.jpg)
+
+![Energie-Kristalle für die Yacht](docs/images/insel-energie.jpg)
+
+![Start der Rakete](docs/images/insel-rakete.jpg)
+
+Eine halb fertige Rakete kippt um und stürzt ins Meer. Eine fertige fliegt durchs All – und landet auf dem Mond, wo du zwischen Kratern herumlaufen kannst, während die Erde am Sternenhimmel hängt.
+
+![Auf dem Mond](docs/images/insel-mond.jpg)
+
+---
+
+## 💥 Crashtest
+
+Alle sechs Autos aus der Sammlung dürfen hier gecrasht werden. Eine 600 m lange Teststrecke endet an einer Betonwand – die Autos explodieren nicht, aber sie werden ordentlich verbeult.
+
+![Nach dem Aufprall an der Wand](docs/images/crash-wand.jpg)
+
+### So geht's
+
+- Wähle im Menü eines der 6 Autos (3 Rallye-Autos und 3 Offroad-Autos).
+- **Vor dem Start** stellst du Hindernisse auf: Hindernis auswählen und auf die Bahn in der Draufsicht tippen. Tippen auf ein Hindernis nimmt es wieder weg, **Zufall** verteilt welche, **Leeren** räumt die Bahn.
+- Mit **LOS!** geht es los. **Lenken geht nicht** – nur Gas, Bremse und Fahrtregler.
+- Nach dem Crash zeigt die Auswertung Aufprall-Tempo, Schaden und abgefallene Teile. Je größer der Schaden, desto mehr Münzen (bis zu 20). **Nochmal** wiederholt den Test mit einem neuen Auto, **Hindernisse ändern** baut die Bahn um.
+
+![Hindernisse aufstellen](docs/images/crash-aufbau.jpg)
+
+| Hindernis | Was passiert |
+| --- | --- |
+| ↗️ Rampe | Das Auto fliegt – und überschlägt sich oft |
+| 🛢️ Fässer | eine Pyramide aus Ölfässern, die durch die Luft fliegt |
+| 📦 Kisten | gestapelte Holzkisten |
+| 🌾 Stroh | weiche Strohballen |
+| 🧱 Beton | ein schwerer Betonblock – fast so hart wie die Wand |
+| 🔶 Pylonen | leichte Verkehrshütchen |
+| 🚗 Schrottauto | ein rostiges, quer geparktes Auto |
+
+### Verbeulen
+
+Das Auto ist ein echter starrer Körper: Es prallt ab, dreht sich, überschlägt sich und rutscht auf dem Dach weiter. Bei jedem harten Aufprall wird die Karosserie **genau dort eingedrückt, wo sie trifft** – vorne an der Wand, oben bei einer Dachlandung, an der Seite beim Schrottauto. Scheiben zersplittern, Stoßstangen, Spiegel und Lichter fallen ab, Räder verbiegen sich oder werden abgerissen. Weil jeder Aufbau anders ist, sieht auch jeder Crash anders aus.
+
+![Überschlag nach der Rampe](docs/images/crash-ueberschlag.jpg)
+
+![Der umgestoßene Betonblock](docs/images/crash-beton.jpg)
+
+---
+
 ## Technik
 
 Alle 3D-Modelle und Texturen werden beim Start per Code erzeugt – das Projekt enthält außer dem App-Icon keine Bild- oder Modelldateien.
@@ -208,14 +308,16 @@ Alle 3D-Modelle und Texturen werden beim Start per Code erzeugt – das Projekt 
 | Ordner | Inhalt |
 | --- | --- |
 | `Models/` | Autos (`CarSpec`), Strecken (`TrackSpec`) und der gemeinsame Spielstand mit Münzen (`PlayerProgress`) |
-| `Offroad/` | Offroad-Modus: Berglandschaft mit Gipfeln (`OffroadTerrain`), Fahren am Hang, Abrutschen und Explosion (`OffroadGame`), Anzeigen |
+| `Offroad/` | Offroad: drei Gelände mit Hügeln, Tafelbergen, Rampen und Schlucht (`OffroadLand`), Szene mit Gras, Stein, Felswänden und Meer (`OffroadScene`), Fahren, Abstürze, Tiere, Fallschirm und Düse (`OffroadGame`), Menü und Anzeigen |
+| `Island/` | Insel: Zeitalter, Rohstoffe, Werft, Fahrten und Mondflug (`IslandGame`), Holzfäller, Bäume, Erz, Kristalle, Boot, Dampfschiff, Yacht, Rakete und Mond (`IslandModels`), Menü und Anzeigen |
+| `Crash/` | Crashtest: Starrkörper-Physik mit Hindernissen (`CrashGame`), verformbare Karosserie für echte Dellen (`DeformableMesh`), Teststrecke und Hindernisse (`CrashScene`), Hindernis-Editor, Menü und Auswertung |
 | `Game/` | Rallye: Spiellogik (`RaceGame`), Fahrphysik, Streckenverlauf, Tiere, Lenkmodi und Neigungssensor (`Steering`) |
 | `Flight/` | Stuntflug: Flugzeuge, Parcours und Stunts (`FlightSpecs`), Flugphysik mit Flughilfe (`FlightGame`), Münzen, Ringe, Hindernisse und Landschaft, Menü und Anzeigen |
 | `Rendering/` | Aufbau von Autos, Landschaft, Straße und Bäumen; prozedurale Texturen und Himmel |
 | `Fencing/` | Fechten: Spiellogik mit Computer-Gegner (`FencingGame`), Fechter-Modelle (`FencerFactory`), Arena, Menü und Anzeigen |
 | `Snowboard/` | Snowboard: Piste mit Rampen und Sprungphysik (`SnowboardGame`), Snowboarder-Modell, Menü und Anzeigen |
 | `Pizza/` | Pizzaladen: Spiellogik mit Kunden und Helfern (`PizzaGame`), Extras (`PizzaExtras`), Modelle, Menü und Anzeigen |
-| `Views/` | Startbildschirm (`GameHubView`), Rallye-Menü und Rennansicht, gemeinsame Menü-Bausteine |
+| `Views/` | Startbildschirm (`GameHubView`), Rallye-Menü und Rennansicht, Pedale, Fahrtregler und Lenkrad (`RaceControls`), gemeinsame Menü-Bausteine |
 
 ## Voraussetzungen
 
